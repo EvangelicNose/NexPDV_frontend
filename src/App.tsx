@@ -17,6 +17,7 @@ import { CashSessionDetailsPage } from './pages/cash/CashSessionDetailsPage'
 import { OpenCashPage } from './pages/cash/OpenCashPage'
 import { CatalogLayout } from './features/catalog/CatalogLayout'
 import { CategoriesPage } from './pages/catalog/CategoriesPage'
+import { ImportProductsPage } from './pages/catalog/ImportProductsPage'
 import { NewProductPage } from './pages/catalog/NewProductPage'
 import { NewVariantPage } from './pages/catalog/NewVariantPage'
 import { EditProductPage } from './pages/catalog/EditProductPage'
@@ -77,6 +78,7 @@ export default function App() {
             <Route path="adicionais" element={<OptionGroupsPage />} />
           </Route>
           <Route path="catalogo/novo" element={<NewProductPage />} />
+          <Route path="catalogo/importar" element={<ImportProductsPage />} />
           <Route path="catalogo/produtos/:id" element={<ProductDetailsPage />} />
           <Route path="catalogo/produtos/:id/editar" element={<EditProductPage />} />
           <Route path="catalogo/produtos/:id/variacoes/nova" element={<NewVariantPage />} />
