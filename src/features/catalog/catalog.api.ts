@@ -1,6 +1,6 @@
 import { apiRequest } from "../../lib/api";
 import { catalogScope, localProducts, updateLocalProduct, expireLocalCatalog, type ProductFilters } from "./catalog-local";
-import type { Category, OptionGroup, Product, ProductVariant } from "./catalog.types";
+import type { CatalogOption, Category, OptionGroup, Product, ProductVariant } from "./catalog.types";
 export const createProductVariant = (productId: string, input: {
   name: string;
   sku?: string;
@@ -35,8 +35,25 @@ export const listCategories = (search?: string) =>
   apiRequest<Category[]>(
     `/v1/categories${search ? `?search=${encodeURIComponent(search)}` : ""}`,
   );
-export const listOptionGroups = () =>
-  apiRequest<OptionGroup[]>("/v1/products/option-groups");
+export const listOptionGroups = (includeInactive = false) =>
+  apiRequest<OptionGroup[]>(`/v1/products/option-groups${includeInactive ? '?includeInactive=true' : ''}`);
+export type OptionGroupInput = { name: string; minSelections: number; maxSelections: number; required: boolean; active: boolean };
+export type OptionInput = { name: string; price: string; active: boolean; sortOrder: number };
+export const createOptionGroup = (input: OptionGroupInput & { companyId?: string }) =>
+  apiRequest<OptionGroup>('/v1/products/option-groups', { method: 'POST', body: JSON.stringify(input) });
+export const updateOptionGroup = (id: string, input: Partial<OptionGroupInput>) =>
+  apiRequest<OptionGroup>(`/v1/products/option-groups/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+export const createOption = (groupId: string, input: OptionInput) =>
+  apiRequest<CatalogOption>(`/v1/products/option-groups/${groupId}/options`, { method: 'POST', body: JSON.stringify(input) });
+export const updateOption = (groupId: string, id: string, input: Partial<OptionInput>) =>
+  apiRequest<CatalogOption>(`/v1/products/option-groups/${groupId}/options/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+export type CategoryInput = { name: string; description?: string; sortOrder: number; companyId?: string };
+export const createCategory = (input: CategoryInput) => apiRequest<Category>('/v1/categories', {
+  method: 'POST', body: JSON.stringify(input),
+});
+export const updateCategory = (id: string, input: Partial<Omit<CategoryInput, 'companyId' | 'description'>> & { description?: string | null; active?: boolean }) =>
+  apiRequest<Category>(`/v1/categories/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+export const deleteCategory = (id: string) => apiRequest<void>(`/v1/categories/${id}`, { method: 'DELETE' });
 export const createProduct = (input: {
   categoryId?: string;
   name: string;

@@ -37,7 +37,7 @@ export function ProductEditor({ product }: { product?: Product }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const categories = useQuery({
-    queryKey: ["categories"],
+    queryKey: ["categories", catalogScope()],
     queryFn: () => listCategories(),
   });
   const {

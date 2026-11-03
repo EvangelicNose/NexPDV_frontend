@@ -5080,3 +5080,41 @@ h2,
 .product-editor-side .product-field + .primary-button {
   margin-top: 18px;
 }
+
+.categories-panel .category-list article { grid-template-columns: 38px minmax(120px, 1fr) auto auto auto; }
+.categories-panel .category-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.categories-panel button { cursor: pointer; }
+.categories-panel button:disabled { opacity: .45; cursor: not-allowed; }
+.categories-panel .category-actions button, .category-confirm button, .category-editor button { padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--green); font-size: 12px; }
+.category-editor, .category-confirm { padding: 16px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 10px; }
+.category-editor h3 { margin: 0 0 12px; font-size: 15px; }
+.category-editor fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; }
+.category-editor label { display: grid; gap: 6px; font-size: 12px; }
+.category-editor input, .category-editor textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: inherit; font: inherit; }
+.category-editor textarea { min-height: 80px; resize: vertical; }
+.category-error { color: #9b5547; }
+.categories-panel button:focus-visible, .category-editor input:focus-visible, .category-editor textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .categories-panel .category-list article { grid-template-columns: 38px minmax(0, 1fr); }
+  .categories-panel .category-list article > b, .categories-panel .category-list article > i { display: block; grid-column: 2; }
+  .categories-panel .category-list .category-actions { grid-column: 2; }
+}
+.option-manager .option-group-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.option-manager .option-group-grid article { min-width: 0; }
+.option-manager .option-group-grid li { flex-wrap: wrap; gap: 10px; }
+.option-manager .option-info { display: grid; gap: 5px; overflow-wrap: anywhere; }
+.option-manager .option-info small { color: #767d75; }
+.option-manager .option-required { display: flex; align-items: center; }
+.option-manager .option-required input { width: auto; }
+.option-manager .inactive { color: #9b5547; }
+.csv-import-panel > header { margin-top: 20px; flex-wrap: wrap; }
+.csv-import-panel > p { font-size: 13px; line-height: 1.6; }
+.csv-file-label { display: grid; gap: 10px; margin: 20px 0; font-size: 13px; }
+.csv-template { color: var(--green); text-decoration: underline; font-size: 13px; }
+.csv-table-scroll { overflow: auto; max-height: 480px; border: 1px solid var(--line); border-radius: 8px; }
+.csv-preview { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+.csv-preview caption { text-align: left; padding: 12px; font-weight: 700; }
+.csv-preview th, .csv-preview td { padding: 12px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; min-width: 70px; }
+.csv-preview th { background: #edf2e6; color: #263d29; }
+.csv-import-actions { margin-top: 18px; }
+.catalog-heading-actions { display: flex; flex-wrap: wrap; gap: 10px; }

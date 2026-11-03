@@ -40,7 +40,7 @@ export function ProductsPage() {
       }),
   });
   const categories = useQuery({
-    queryKey: ["categories"],
+    queryKey: ["categories", catalogScope()],
     queryFn: () => listCategories(),
   });
   const filtered = products.data ?? [];
