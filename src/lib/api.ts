@@ -91,7 +91,6 @@ export const saveDefaultEstablishment = (userId: string, companyId: string, esta
 let refreshing: Promise<AuthSession | null> | null = null
 const refreshWithCookie = async () => {
   const current = readSession()
-  if (!current) return null
   try {
     const response = await fetch(`${API_URL}/v1/auth/refresh`, {
       method: 'POST',
@@ -102,8 +101,27 @@ const refreshWithCookie = async () => {
       saveSession(null)
       return null
     }
-    const { data } = (await response.json()) as ApiEnvelope<{ accessToken: string }>
-    const renewed = { ...current, ...data }
+    const { data } = (await response.json()) as ApiEnvelope<Pick<AuthSession, 'accessToken' | 'impersonation'>>
+    let renewed: AuthSession
+    if (current) {
+      renewed = { ...current, ...data }
+    } else {
+      const profileResponse = await fetch(`${API_URL}/v1/auth/me`, {
+        headers: { Authorization: `Bearer ${data.accessToken}` },
+        credentials: 'include',
+      })
+      if (!profileResponse.ok) {
+        saveSession(null)
+        return null
+      }
+      const { data: profile } = (await profileResponse.json()) as ApiEnvelope<Omit<AuthSession, 'accessToken'>>
+      const defaultId = profile.company ? readDefaultEstablishment(profile.user.id, profile.company.id) : null
+      renewed = {
+        ...profile, ...data,
+        ...(defaultId && profile.establishments.some(unit => unit.id === defaultId)
+          ? { activeEstablishmentId: defaultId } : {}),
+      }
+    }
     saveSession(renewed)
     return renewed
   } catch {
@@ -116,16 +134,20 @@ const renewSession = () =>
     ? navigator.locks.request('nexpdv-refresh-token', refreshWithCookie)
     : refreshWithCookie()
 
+export const restoreSession = (): Promise<AuthSession | null> => {
+  refreshing ??= renewSession().finally(() => { refreshing = null })
+  return refreshing
+}
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const session = readSession()
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  if (session?.accessToken) headers.set('Authorization', `Bearer ${session.accessToken}`)
+  if (session?.accessToken && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${session.accessToken}`)
   if (session?.company?.id) headers.set('companyId', session.company.id)
   const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' })
   if (response.status === 401 && retry && session) {
-    refreshing ??= renewSession().finally(() => { refreshing = null })
-    const renewed = await refreshing
+    const renewed = await restoreSession()
     if (renewed) return apiRequest<T>(path, init, false)
   }
   if (!response.ok) {
