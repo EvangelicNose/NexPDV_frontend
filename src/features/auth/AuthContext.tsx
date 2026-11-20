@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import { AUTH_SESSION_CHANGED_EVENT, apiRequest, loginRequest, readDefaultEstablishment, readPlatformAdminSession, readSession, saveDefaultEstablishment, savePlatformAdminSession, saveSession, type AuthSession } from '../../lib/api'
 import { AuthContext, type AuthContextValue } from './auth-context'
+import { restoreSession } from '../../lib/api'
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<AuthSession | null>(() => readSession())
+  const [restoring, setRestoring] = useState(() => !readSession())
   useEffect(() => {
     const synchronizeSession = (event: Event) => {
       setSession((event as CustomEvent<AuthSession | null>).detail)
     }
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, synchronizeSession)
     return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, synchronizeSession)
+  }, [])
+  useEffect(() => {
+    if (readSession()) {
+      setRestoring(false)
+      return
+    }
+    let active = true
+    void restoreSession().finally(() => {
+      if (active) setRestoring(false)
+    })
+    return () => { active = false }
   }, [])
   const currentEstablishment = session?.establishments.find((item) => item.id === session.activeEstablishmentId) ?? session?.establishments[0] ?? null
   const value = useMemo<AuthContextValue>(() => ({
@@ -49,10 +62,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     },
     exitImpersonation: async () => {
       const platformSession = readPlatformAdminSession()
-      if (!platformSession) return
       try {
         const tokens = await apiRequest<Pick<AuthSession, 'accessToken'>>('/v1/auth/impersonation/exit', { method: 'POST' })
-        const restored = { ...platformSession, ...tokens }
+        const platformProfile = platformSession ?? await apiRequest<Omit<AuthSession, 'accessToken'>>('/v1/auth/me', {
+          headers: { Authorization: `Bearer ${tokens.accessToken}` },
+        })
+        const restored = { ...platformProfile, ...tokens, impersonation: undefined }
         saveSession(restored)
         savePlatformAdminSession(null)
         setSession(restored)
@@ -71,5 +86,5 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     },
   }), [session, currentEstablishment])
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{restoring ? <div role="status" aria-live="polite">Restaurando sessão...</div> : children}</AuthContext.Provider>
 }

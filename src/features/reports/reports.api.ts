@@ -6,6 +6,7 @@ const queryOf = (input: ReportFilters) => new URLSearchParams({
   from: input.from,
   to: input.to,
   topProductsLimit: String(input.topProductsLimit ?? 10),
+  ...(input.categoryId ? { categoryId: input.categoryId } : {}),
 })
 
 export const getReportOverview = (input: ReportFilters) =>
