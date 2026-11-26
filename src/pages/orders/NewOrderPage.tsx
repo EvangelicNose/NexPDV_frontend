@@ -2,7 +2,6 @@ import { catalogScope } from "../../features/catalog/catalog-local";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   CheckCircle2,
   LoaderCircle,
   MapPin,
@@ -13,14 +12,21 @@ import {
   ShoppingBasket,
   Trash2,
   UserRound,
-  X,
   Zap,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/auth-context";
 import { listProducts } from "../../features/catalog/catalog.api";
+import { lineCents, unitPriceCents } from "../../features/catalog/pricing";
+import {
+  needsConfiguration,
+  selectableOptionGroups,
+  selectedOptions,
+  toOptionInputs,
+} from "../../features/catalog/options";
+import { ProductItemModal, type ItemSelection } from "../../features/catalog/ProductItemModal";
 import type { Product } from "../../features/catalog/catalog.types";
 import "../../features/orders/order-catalog.css";
 import { listCashSessions } from "../../features/cash/cash.api";
@@ -37,26 +43,32 @@ import {
   type PaymentMethod,
 } from "../../features/sales/sales.types";
 import { ApiError } from "../../lib/api";
+import { invalidateAfter, queryRoots } from "../../lib/query-keys";
+import { useIdempotencyKey } from "../../lib/idempotency";
+import { BackLink } from "../../components/ui/BackLink";
+import { PageHeading } from "../../components/layout/PageHeading";
+import { FieldError } from "../../components/ui/FormField";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 const money = (value: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
     value,
   );
-const parsePaymentAmount = (value: string) => {
-  const normalized = value.trim().replace(/\./g, "").replace(",", ".");
-  return /^\d+(\.\d{1,2})?$/.test(normalized) ? Number(normalized) : NaN;
-};
 type ItemDraft = {
   productId: string;
   productVariantId: string;
   quantity: string;
   notes: string;
+  optionIds: string[];
 };
 const emptyItemDraft = (): ItemDraft => ({
   productId: "",
   productVariantId: "",
   quantity: "1",
   notes: "",
+  optionIds: [],
 });
+const sameOptions = (a: string[], b: string[]) =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
 export function NewOrderPage() {
   const { currentEstablishment } = useAuth();
   const establishmentId = currentEstablishment?.id;
@@ -67,34 +79,33 @@ export function NewOrderPage() {
     queryFn: () => listProducts({ active: true }),
   });
   const tabs = useQuery({
-    queryKey: ["tabs", "open", establishmentId],
+    queryKey: [queryRoots.tabs, "open", establishmentId],
     queryFn: () => listOpenTabs(establishmentId!),
     enabled: Boolean(establishmentId),
   });
   const cashSessions = useQuery({
-    queryKey: ["cash-sessions", "open", establishmentId],
+    queryKey: [queryRoots.cashSessions, "open", establishmentId],
     queryFn: () => listCashSessions(establishmentId!, "OPEN"),
     enabled: Boolean(establishmentId),
   });
   const [quickSale, setQuickSale] = useState(false);
   const [quickPayment, setQuickPayment] = useState({
-    receivedAmount: "",
+    receivedCents: null as number | null,
     method: "" as PaymentMethod | "",
     cashRegisterSessionId: "",
   });
   const [quickSaleError, setQuickSaleError] = useState("");
   const [pixSale, setPixSale] = useState<Sale | null>(null);
-  const quickRequest = useRef<{ fingerprint: string; key: string } | null>(null);
+  // Same payload → same key, so retrying after a lost response cannot create a second order or sale.
+  const quickSaleKey = useIdempotencyKey();
+  const orderKey = useIdempotencyKey();
   const [completedQuickSale, setCompletedQuickSale] = useState<{
     orderId: string;
     sequence: number;
   } | null>(null);
-  const [productModalOpen, setProductModalOpen] = useState(false);
-  const productDialogRef = useRef<HTMLElement>(null);
   const [productSearch, setProductSearch] = useState("");
-  const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null);
-  const [itemDraft, setItemDraft] = useState<ItemDraft>(emptyItemDraft);
-  const [itemDraftError, setItemDraftError] = useState("");
+  // Item being configured in the modal: a new line (index null) or an existing cart line.
+  const [itemEditor, setItemEditor] = useState<{ product: Product; index: number | null; initial?: ItemSelection } | null>(null);
   const {
     register,
     control,
@@ -125,18 +136,21 @@ export function NewOrderPage() {
   const type = useWatch({ control, name: "type" });
   const items = useWatch({ control, name: "items" });
   const quickSaleAvailable = type === "COUNTER" || type === "TAKEAWAY";
-  const total = (items ?? []).reduce((sum, item) => {
+  // Line totals in cents, using the same price resolution as the sale terminal
+  // (price lists per unit/variant/period) so the amount sent matches the server.
+  // Add-ons are charged per unit of the item, as the server does (option price × item quantity).
+  const lineParts = (item: Pick<ItemDraft, "productId" | "productVariantId" | "quantity" | "optionIds">) => {
     const product = products.data?.find((entry) => entry.id === item.productId);
-    const variant = product?.variants.find(
-      (entry) => entry.id === item.productVariantId,
+    if (!product) return { base: 0, additions: 0, total: 0 };
+    return lineCents(
+      product,
+      { productVariantId: item.productVariantId, optionIds: item.optionIds ?? [], quantity: Number(item.quantity.replace(",", ".") || 0) },
+      establishmentId,
     );
-    return (
-      sum +
-      (Number(product?.basePrice ?? 0) +
-        Number(variant?.priceAdjustment ?? 0)) *
-        Number(item.quantity.replace(",", ".") || 0)
-    );
-  }, 0);
+  };
+  const subtotalCents = (items ?? []).reduce((sum, item) => sum + lineParts(item).base, 0);
+  const additionsCents = (items ?? []).reduce((sum, item) => sum + lineParts(item).additions, 0);
+  const totalCents = subtotalCents + additionsCents;
   const selectedCashSession = cashSessions.data?.find(
     (session) => session.id === quickPayment.cashRegisterSessionId,
   );
@@ -153,115 +167,50 @@ export function NewOrderPage() {
         .some((value) => value!.toLocaleLowerCase("pt-BR").includes(term)),
     );
   }, [productSearch, products.data]);
-  const draftProduct = products.data?.find(
-    (product) => product.id === itemDraft.productId,
-  );
   const addToCart = (item: ItemDraft) => {
     const index = (items ?? []).findIndex(
       (entry) =>
         entry.productId === item.productId &&
         entry.productVariantId === item.productVariantId &&
-        entry.notes === item.notes,
+        entry.notes === item.notes &&
+        sameOptions(entry.optionIds ?? [], item.optionIds),
     );
     if (index >= 0) {
       update(index, {
         ...items[index],
         quantity: String(
-          Number(items[index].quantity.replace(",", ".")) +
-            Number(item.quantity.replace(",", ".")),
+          Math.round(
+            (Number(items[index].quantity.replace(",", ".")) +
+              Number(item.quantity.replace(",", "."))) *
+              1000,
+          ) / 1000,
         ),
       });
     } else append(item);
     clearErrors("items");
   };
   const selectProduct = (product: Product) => {
-    if (!product.variants.some((variant) => variant.active)) {
+    // Products with variants or add-ons are configured in the modal before going to the cart.
+    if (!needsConfiguration(product)) {
       addToCart({ ...emptyItemDraft(), productId: product.id });
       return;
     }
-    setEditingItemIndex(null);
-    setItemDraft({ ...emptyItemDraft(), productId: product.id });
-    setItemDraftError("");
-    setProductModalOpen(true);
+    setItemEditor({ product, index: null });
   };
   const openEditProductModal = (index: number) => {
     const item = items?.[index];
-    if (!item) return;
-    setEditingItemIndex(index);
-    setItemDraft({ ...item });
-    setItemDraftError("");
-    setProductModalOpen(true);
+    const product = products.data?.find((entry) => entry.id === item?.productId);
+    if (!item || !product) return;
+    setItemEditor({ product, index, initial: { ...item, optionIds: item.optionIds ?? [] } });
   };
-  const closeProductModal = () => {
-    setProductModalOpen(false);
-    setItemDraftError("");
-  };
-  const saveProductItem = () => {
-    if (!itemDraft.productId) {
-      setItemDraftError("Selecione um produto para adicionar ao pedido.");
-      return;
-    }
-    if (
-      draftProduct?.variants.some((variant) => variant.active) &&
-      !draftProduct.variants.some(
-        (variant) =>
-          variant.active && variant.id === itemDraft.productVariantId,
-      )
-    ) {
-      setItemDraftError("Selecione uma variação disponível.");
-      return;
-    }
-    const normalizedQuantity = itemDraft.quantity.trim().replace(",", ".");
-    if (
-      !/^\d{1,8}(\.\d{1,3})?$/.test(normalizedQuantity) ||
-      Number(normalizedQuantity) <= 0
-    ) {
-      setItemDraftError("Informe uma quantidade válida e maior que zero.");
-      return;
-    }
-    const nextItem = { ...itemDraft, quantity: itemDraft.quantity.trim() };
-    if (editingItemIndex === null) addToCart(nextItem);
-    else update(editingItemIndex, nextItem);
+  const saveItem = (selection: ItemSelection) => {
+    if (!itemEditor) return;
+    const item = { productId: itemEditor.product.id, ...selection };
+    if (itemEditor.index === null) addToCart(item);
+    else update(itemEditor.index, item);
     clearErrors("items");
-    closeProductModal();
+    setItemEditor(null);
   };
-  useEffect(() => {
-    if (!productModalOpen) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const dialog = productDialogRef.current;
-    const focusable = () =>
-      Array.from(
-        dialog?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
-        ) ?? [],
-      );
-    (
-      dialog?.querySelector<HTMLElement>(
-        "select:not(:disabled), input:not(:disabled)",
-      ) ?? focusable()[0]
-    )?.focus();
-    const trapFocus = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const elements = focusable();
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last?.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first?.focus();
-      }
-    };
-    dialog?.addEventListener("keydown", trapFocus);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      dialog?.removeEventListener("keydown", trapFocus);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, [productModalOpen]);
   useEffect(() => {
     if (quickSaleAvailable) return;
     setQuickSale(false);
@@ -294,10 +243,7 @@ export function NewOrderPage() {
           return;
         }
         if (quickPayment.method === "CASH") {
-          const receivedAmount = parsePaymentAmount(
-            quickPayment.receivedAmount,
-          );
-          if (!Number.isFinite(receivedAmount) || receivedAmount < total) {
+          if (quickPayment.receivedCents === null || quickPayment.receivedCents < totalCents) {
             setQuickSaleError(
               "O valor recebido em dinheiro deve ser igual ou maior que o total da venda.",
             );
@@ -312,31 +258,25 @@ export function NewOrderPage() {
               productVariantId: item.productVariantId,
             }),
             quantity: Number(item.quantity.replace(",", ".")),
-            options: [],
+            options: toOptionInputs(item.optionIds ?? []),
             discount: 0,
           })),
           payments: [
             {
               method: quickPayment.method,
-              amount: total.toFixed(2),
+              amount: (totalCents / 100).toFixed(2),
               cashRegisterSessionId: quickPayment.cashRegisterSessionId,
             },
           ],
           discount: 0,
           fees: 0,
         };
-        const fingerprint = JSON.stringify(input);
-        if (quickRequest.current?.fingerprint !== fingerprint) quickRequest.current = { fingerprint, key: crypto.randomUUID() };
         const isPix = quickPayment.method === 'PIX';
         const sale = isPix
-          ? await prepareQuickPix(input, quickRequest.current.key)
-          : await createQuickSale(input, quickRequest.current.key);
-        quickRequest.current = null;
-        await Promise.all([
-          client.invalidateQueries({ queryKey: ["orders"] }),
-          client.invalidateQueries({ queryKey: ["cash-sessions"] }),
-          client.invalidateQueries({ queryKey: ["stock"] }),
-        ]);
+          ? await prepareQuickPix(input, quickSaleKey.keyFor(input))
+          : await createQuickSale(input, quickSaleKey.keyFor(input));
+        quickSaleKey.reset();
+        await invalidateAfter(client, "saleChanged");
         if (isPix) { setPixSale(sale); return; }
         setCompletedQuickSale({
           orderId: sale.orderId,
@@ -344,7 +284,7 @@ export function NewOrderPage() {
         });
         return;
       }
-      const order = await createOrder({
+      const orderInput = {
         establishmentId,
         type: values.type,
         ...(values.tabId && { tabId: values.tabId }),
@@ -371,12 +311,14 @@ export function NewOrderPage() {
             productVariantId: item.productVariantId,
           }),
           quantity: Number(item.quantity.replace(",", ".")),
-          options: [],
+          options: toOptionInputs(item.optionIds ?? []),
           discount: 0,
           ...(item.notes && { notes: item.notes }),
         })),
-      });
-      await client.invalidateQueries({ queryKey: ["orders"] });
+      };
+      const order = await createOrder(orderInput, orderKey.keyFor(orderInput));
+      orderKey.reset();
+      await invalidateAfter(client, "orderChanged");
       navigate(`/pedidos/${order.id}`, { replace: true });
     } catch (reason) {
       setError("root.serverError", {
@@ -401,21 +343,19 @@ export function NewOrderPage() {
       notes: "",
       items: [],
     });
-    setQuickPayment((current) => ({ ...current, receivedAmount: "" }));
+    setQuickPayment((current) => ({ ...current, receivedCents: null }));
     setQuickSaleError("");
     setCompletedQuickSale(null);
   };
   return (
     <>
       <form className="order-editor page-enter" onSubmit={submit} noValidate>
-        <Link className="back-link" to="/pedidos">
-          <ArrowLeft size={16} /> Voltar aos pedidos
-        </Link>
-        <div className="order-editor-heading">
-          <span className="eyebrow">Novo atendimento</span>
-          <h1>Novo pedido</h1>
-          <p>Monte o pedido e revise os valores antes de confirmar.</p>
-        </div>
+        <BackLink to="/pedidos">Voltar aos pedidos</BackLink>
+        <PageHeading
+          eyebrow="Novo atendimento"
+          title="Novo pedido"
+          description="Monte o pedido e revise os valores antes de confirmar."
+        />
         {(errors.root?.serverError || quickSaleError) && (
           <div className="form-error" role="alert">
             {errors.root?.serverError?.message || quickSaleError}
@@ -544,10 +484,10 @@ export function NewOrderPage() {
                             setQuickPayment({
                               ...quickPayment,
                               method,
-                              receivedAmount:
+                              receivedCents:
                                 method === "CASH"
-                                  ? quickPayment.receivedAmount
-                                  : "",
+                                  ? quickPayment.receivedCents
+                                  : null,
                             });
                             setQuickSaleError("");
                           }}
@@ -574,34 +514,25 @@ export function NewOrderPage() {
                         <div className="quick-sale-cash">
                           <label className="builder-field">
                             Valor recebido
-                            <div className="quick-sale-money">
-                              <span>R$</span>
-                              <input
-                                inputMode="decimal"
-                                value={quickPayment.receivedAmount}
-                                onChange={(event) => {
+                            <MoneyInput
+                                className="quick-sale-money"
+                                value={quickPayment.receivedCents}
+                                onChange={(receivedCents) => {
                                   setQuickPayment({
                                     ...quickPayment,
-                                    receivedAmount: event.target.value,
+                                    receivedCents,
                                   });
                                   setQuickSaleError("");
                                 }}
-                                placeholder="0,00"
                               />
-                            </div>
                           </label>
                           <div className="quick-sale-change">
                             <span>Troco</span>
                             <strong>
-                              {(() => {
-                                const received = parsePaymentAmount(
-                                  quickPayment.receivedAmount,
-                                );
-                                return Number.isFinite(received) &&
-                                  received >= total
-                                  ? money(received - total)
-                                  : "—";
-                              })()}
+                              {quickPayment.receivedCents !== null &&
+                              quickPayment.receivedCents >= totalCents
+                                ? money((quickPayment.receivedCents - totalCents) / 100)
+                                : "—"}
                             </strong>
                           </div>
                         </div>
@@ -681,13 +612,20 @@ export function NewOrderPage() {
                       <small>{product.category?.name ?? "Sem categoria"}</small>
                       <strong>{product.name}</strong>
                       <span className="order-catalog-product-price">
-                        {money(Number(product.basePrice))}
+                        {money(unitPriceCents(product, undefined, establishmentId) / 100)}
                         <Plus size={17} />
                       </span>
                       <small>
-                        {variants.length
-                          ? `${variants.length} ${variants.length === 1 ? "variação disponível" : "variações disponíveis"}`
-                          : "Clique para adicionar"}
+                        {[
+                          variants.length
+                            ? `${variants.length} ${variants.length === 1 ? "variação" : "variações"}`
+                            : "",
+                          selectableOptionGroups(product).some((group) => group.options.length)
+                            ? "com adicionais"
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Clique para adicionar"}
                       </small>
                     </button>
                   );
@@ -736,10 +674,7 @@ export function NewOrderPage() {
                 const variant = product?.variants.find(
                   (item) => item.id === items?.[index]?.productVariantId,
                 );
-                const itemTotal =
-                  (Number(product?.basePrice ?? 0) +
-                    Number(variant?.priceAdjustment ?? 0)) *
-                  Number(items?.[index]?.quantity.replace(",", ".") || 0);
+                const itemTotal = items?.[index] ? lineParts(items[index]).total / 100 : 0;
                 return (
                   <article className="order-product-card" key={field.id}>
                     <span className="order-product-card-icon">
@@ -749,6 +684,10 @@ export function NewOrderPage() {
                       <strong>{product?.name ?? "Produto indisponível"}</strong>
                       <small>
                         {variant?.name ?? "Padrão"}
+                        {product &&
+                          selectedOptions(product, items?.[index]?.optionIds ?? []).map(
+                            (option) => ` · + ${option.name}`,
+                          )}
                         {items?.[index]?.notes
                           ? ` · ${items[index].notes}`
                           : ""}
@@ -791,11 +730,11 @@ export function NewOrderPage() {
             <dl>
               <div>
                 <dt>Subtotal</dt>
-                <dd>{money(total)}</dd>
+                <dd>{money(subtotalCents / 100)}</dd>
               </div>
               <div>
                 <dt>Adicionais</dt>
-                <dd>R$ 0,00</dd>
+                <dd>{money(additionsCents / 100)}</dd>
               </div>
               <div>
                 <dt>Descontos</dt>
@@ -803,7 +742,7 @@ export function NewOrderPage() {
               </div>
               <div className="summary-total">
                 <dt>Total</dt>
-                <dd>{money(total)}</dd>
+                <dd>{money(totalCents / 100)}</dd>
               </div>
             </dl>
             <button
@@ -831,145 +770,22 @@ export function NewOrderPage() {
           </aside>
         </div>
       </form>
-      {productModalOpen && (
-        <div
-          className="product-picker-backdrop"
-          role="presentation"
-          onMouseDown={closeProductModal}
-        >
-          <section
-            ref={productDialogRef}
-            className="product-picker-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="product-picker-title"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") closeProductModal();
-            }}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <header>
-              <span>
-                <PackageSearch size={21} />
-              </span>
-              <div>
-                <h2 id="product-picker-title">
-                  {editingItemIndex === null
-                    ? "Selecionar variação"
-                    : "Editar item do carrinho"}
-                </h2>
-                <p>
-                  Configure os detalhes deste item antes de adicionar ao
-                  carrinho.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeProductModal}
-                aria-label="Fechar"
-              >
-                <X size={19} />
-              </button>
-            </header>
-            <div className="product-picker-body">
-              <div className="order-selected-product">
-                <strong>{draftProduct?.name}</strong>
-                <span>
-                  {money(Number(draftProduct?.basePrice ?? 0))} · preço base
-                </span>
-              </div>
-              <div className="product-picker-fields">
-                <label className="builder-field">
-                  Variação
-                  <select
-                    autoFocus
-                    value={itemDraft.productVariantId}
-                    disabled={
-                      !draftProduct?.variants.some((variant) => variant.active)
-                    }
-                    onChange={(event) =>
-                      setItemDraft({
-                        ...itemDraft,
-                        productVariantId: event.target.value,
-                      })
-                    }
-                  >
-                    <option value="">
-                      {draftProduct?.variants.some((variant) => variant.active)
-                        ? "Selecione uma variação"
-                        : "Padrão"}
-                    </option>
-                    {draftProduct?.variants
-                      .filter((variant) => variant.active)
-                      .map((variant) => (
-                        <option value={variant.id} key={variant.id}>
-                          {variant.name} (
-                          {Number(variant.priceAdjustment) >= 0 ? "+ " : ""}
-                          {money(Number(variant.priceAdjustment))})
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label className="builder-field product-picker-notes">
-                  Observação <small>Opcional</small>
-                  <input
-                    value={itemDraft.notes}
-                    maxLength={500}
-                    onChange={(event) =>
-                      setItemDraft({ ...itemDraft, notes: event.target.value })
-                    }
-                    placeholder="Ex.: sem cebola"
-                  />
-                </label>
-                <label className="builder-field">
-                  Quantidade
-                  <input
-                    value={itemDraft.quantity}
-                    inputMode="decimal"
-                    onChange={(event) => {
-                      setItemDraft({
-                        ...itemDraft,
-                        quantity: event.target.value,
-                      });
-                      setItemDraftError("");
-                    }}
-                  />
-                </label>
-              </div>
-              {itemDraftError && (
-                <div className="form-error" role="alert">
-                  {itemDraftError}
-                </div>
-              )}
-            </div>
-            <footer>
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={closeProductModal}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="primary-button"
-                onClick={saveProductItem}
-                disabled={!itemDraft.productId}
-              >
-                <Plus size={17} />{" "}
-                {editingItemIndex === null
-                  ? "Adicionar ao pedido"
-                  : "Salvar alterações"}
-              </button>
-            </footer>
-          </section>
-        </div>
+      {itemEditor && (
+        <ProductItemModal
+          key={`${itemEditor.product.id}-${itemEditor.index}`}
+          product={itemEditor.product}
+          establishmentId={establishmentId}
+          initial={itemEditor.initial}
+          editing={itemEditor.index !== null}
+          onSave={saveItem}
+          onClose={() => setItemEditor(null)}
+        />
       )}
       {pixSale && <PixPaymentModal saleId={pixSale.id} establishmentId={establishmentId!} initialCashSessionId={quickPayment.cashRegisterSessionId}
         onClose={() => navigate(`/pedidos/${pixSale.orderId}`, { replace: true })}
         onFinalized={sale => {
           setPixSale(null);
-          for (const key of ['orders', 'cash-sessions', 'stock', 'reports-overview']) void client.invalidateQueries({ queryKey: [key] });
+          void invalidateAfter(client, 'saleChanged');
           setCompletedQuickSale({ orderId: sale.orderId, sequence: sale.sequence });
         }}/>}
       {completedQuickSale && (
@@ -1012,7 +828,4 @@ export function NewOrderPage() {
       )}
     </>
   );
-}
-function FieldError({ message }: { message?: string }) {
-  return message ? <small className="field-error">{message}</small> : null;
 }

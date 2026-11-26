@@ -2,17 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, CircleDollarSign, ClipboardList, PackageX, RefreshCw, ShoppingBag, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../features/auth/auth-context'
-import { apiRequest } from '../lib/api'
+import { getReportOverview } from '../features/reports/reports.api'
+import { queryRoots } from '../lib/query-keys'
 
-type Report = {
-  period: { from: string; to: string; timezone: string }
-  sales: { count: number; gross: string; refunded: string; net: string; averageTicket: string }
-  salesByPeriod: Array<{ date: string; count: number; gross: string; net: string }>
-  salesByPaymentMethod: Array<{ method: string; count: number; amount: string }>
-  topProducts: Array<{ productId: string; name: string; quantity: string; total: string }>
-  cancellations: { count: number; total: string }
-  lowStock: Array<{ stockItemId: string; product: string; variant?: string; quantity: string; minimumQuantity: string }>
-}
 const isoDate = (date: Date) => date.toISOString().slice(0, 10)
 const currency = (value?: string) => Number(value ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const paymentNames: Record<string, string> = { CASH: 'Dinheiro', PIX: 'Pix', CREDIT_CARD: 'Crédito', DEBIT_CARD: 'Débito', VOUCHER: 'Voucher', OTHER: 'Outros' }
@@ -20,10 +12,12 @@ const paymentNames: Record<string, string> = { CASH: 'Dinheiro', PIX: 'Pix', CRE
 export function DashboardPage() {
   const { session, currentEstablishment: establishment } = useAuth()
   const to = new Date(); const from = new Date(); from.setDate(to.getDate() - 6)
+  const filters = { establishmentId: establishment?.id ?? '', from: isoDate(from), to: isoDate(to) }
+  // Same root as the reports page, so sales, cash and stock changes refresh the dashboard too.
   const query = useQuery({
-    queryKey: ['overview', establishment?.id, isoDate(from), isoDate(to)],
+    queryKey: [queryRoots.reportsOverview, 'dashboard', filters],
     enabled: Boolean(establishment),
-    queryFn: () => apiRequest<Report>(`/v1/reports/overview?establishmentId=${establishment!.id}&from=${isoDate(from)}&to=${isoDate(to)}`),
+    queryFn: () => getReportOverview(filters),
   })
   const report = query.data
   const maxSale = Math.max(...(report?.salesByPeriod.map((item) => Number(item.net)) ?? [1]), 1)

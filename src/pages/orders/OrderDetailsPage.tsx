@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ArrowLeft, CheckCircle2, Clock3, CreditCard, RefreshCw, UserRound, XCircle } from 'lucide-react'
+import { CheckCircle2, Clock3, CreditCard, UserRound, XCircle } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { getOrder } from '../../features/orders/orders.api'
 import { OrderAdvanceButton } from '../../features/orders/OrderAdvanceButton'
@@ -9,6 +9,9 @@ import { useAuth } from '../../features/auth/auth-context'
 import { orderStatus, orderType, type Order } from '../../features/orders/orders.types'
 import { CheckoutModal } from '../../features/sales/CheckoutModal'
 import { paymentMethodLabels, type Sale } from '../../features/sales/sales.types'
+import { invalidateAfter, queryRoots } from '../../lib/query-keys'
+import { BackLink } from '../../components/ui/BackLink'
+import { LoadingState } from '../../components/ui/States'
 
 const money = (value: string) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value))
 const date = (value: string) => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -19,9 +22,9 @@ export function OrderDetailsPage() {
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const { session } = useAuth()
-  const query = useQuery({ queryKey: ['order', id], queryFn: () => getOrder(id), enabled: Boolean(id) })
+  const query = useQuery({ queryKey: [queryRoots.order, id], queryFn: () => getOrder(id), enabled: Boolean(id) })
 
-  if (query.isLoading) return <div className="orders-empty"><RefreshCw className="spin"/><span>Carregando pedido...</span></div>
+  if (query.isLoading) return <LoadingState label="Carregando pedido..."/>
   if (!query.data) return <div className="order-not-found"><strong>Pedido não encontrado</strong><Link to="/pedidos">Voltar aos pedidos</Link></div>
   const order = query.data
   const status = orderStatus[order.status]
@@ -34,21 +37,19 @@ export function OrderDetailsPage() {
     && (session?.role === 'PLATFORM_ADMIN' || Boolean(session?.permissions?.includes(cancelPermission)))
 
   const checkoutSuccess = (sale: Sale) => {
-    queryClient.setQueryData<Order>(['order', id], current => current ? {
+    queryClient.setQueryData<Order>([queryRoots.order, id], current => current ? {
       ...current,
       status: 'DELIVERED',
       deliveredAt: current.deliveredAt ?? new Date().toISOString(),
       sale: { id: sale.id, sequence: sale.sequence, status: sale.status, total: sale.total, createdAt: sale.createdAt, payments: sale.payments, finalizedAt: sale.finalizedAt, finalizedByUserId: sale.finalizedByUserId },
     } : current)
-    void queryClient.invalidateQueries({ queryKey: ['orders'] })
-    void queryClient.invalidateQueries({ queryKey: ['cash-sessions'] })
-    void queryClient.invalidateQueries({ queryKey: ['stock'] })
+    void invalidateAfter(queryClient, 'saleChanged')
     setCheckoutOpen(false)
   }
 
   return <>
     <section className="order-details page-enter">
-      <Link className="back-link" to="/pedidos"><ArrowLeft size={16}/> Voltar aos pedidos</Link>
+      <BackLink to="/pedidos">Voltar aos pedidos</BackLink>
       <div className="detail-heading">
         <div><span className="eyebrow">Detalhes do pedido</span><h1>Pedido #{String(order.sequence).padStart(4, '0')}</h1><p>{orderType[order.type]} · criado em {date(order.createdAt)}</p></div>
         <div className="detail-heading-actions">{canCancel && <button type="button" className="cancel-order-button" onClick={() => setCancelOpen(true)}><XCircle size={17}/> Cancelar pedido</button>}<span className={`order-status ${status.className}`}>{status.label}</span>{canResumePix ? <button className="checkout-open-button" onClick={() => setCheckoutOpen(true)}><CreditCard size={17}/> {pendingPix ? 'Retomar pagamento Pix' : 'Ver pagamento Pix'}</button> : canCheckout ? <button className="checkout-open-button" onClick={() => setCheckoutOpen(true)}><CreditCard size={17}/> Receber e finalizar</button> : !order.sale && order.status !== 'DELIVERED' ? <OrderAdvanceButton order={order}/> : null}</div>

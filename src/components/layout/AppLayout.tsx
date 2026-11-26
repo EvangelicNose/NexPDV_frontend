@@ -3,10 +3,8 @@ import {
   BarChart3,
   Boxes,
   ChevronDown,
-  CircleHelp,
   ClipboardList,
   LayoutDashboard,
-  LogOut,
   Menu,
   PackageSearch,
   PanelLeftClose,
@@ -18,16 +16,18 @@ import {
   ShoppingCart,
   Users,
   WalletCards,
-  X,
+  Zap,
 } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { useAuth } from "../../features/auth/auth-context";
-import { Logo } from "../brand/Logo";
+import { Sidebar } from "./Sidebar"
+import { initials } from "../../lib/initials"
 
 const navigation = [
   { to: "/", label: "Visão geral", icon: LayoutDashboard, end: true },
   { to: "/pedidos", label: "Pedidos", icon: ClipboardList },
   { to: "/venda", label: "Venda", icon: ShoppingCart },
+  { to: "/venda-rapida", label: "Venda rápida", icon: Zap },
   { to: "/caixa", label: "Caixa", icon: WalletCards },
   { to: "/catalogo", label: "Catálogo", icon: PackageSearch },
   { to: "/estoque", label: "Estoque", icon: Boxes },
@@ -48,49 +48,16 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   return (
     <div className={`app-shell ${collapsed ? "is-collapsed" : ""}`}>
-      <aside className={`sidebar ${mobileOpen ? "is-open" : ""}`}>
-        <div className="sidebar-head">
-          <Logo compact={collapsed} />
-          <button
-            className="icon-button mobile-close ml-auto"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Fechar menu"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <nav className="navigation" aria-label="Navegação principal">
-          {navigation.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setMobileOpen(false)}
-              title={collapsed ? label : undefined}
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <a href="http://localhost:3333/docs" target="_blank" rel="noreferrer">
-            <CircleHelp size={19} />
-            <span>Central de ajuda</span>
-          </a>
-          <button onClick={() => void logout()}>
-            <LogOut size={19} />
-            <span>Sair da conta</span>
-          </button>
-        </div>
-      </aside>
-      {mobileOpen && (
-        <button
-          className="sidebar-backdrop"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Fechar menu"
-        />
-      )}
+      <Sidebar
+        className="sidebar"
+        closeButtonClassName="icon-button mobile-close ml-auto"
+        items={navigation}
+        collapsed={collapsed}
+        mobileOpen={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        onLogout={() => void logout()}
+        helpLabel="Central de ajuda"
+      />
       <div className="app-column">
         <header className="topbar">
           <div className="topbar-start">
@@ -144,18 +111,8 @@ export function AppLayout() {
                 <RotateCcw size={14} />
               </button>
             )}
-            <button className="search-button">
-              <Search size={18} />
-              <span>Buscar</span>
-              <kbd>⌘ K</kbd>
-            </button>
             <div className="user-avatar" title={session?.user.name}>
-              {session?.user.name
-                .split(" ")
-                .slice(0, 2)
-                .map((part) => part[0])
-                .join("")
-                .toUpperCase()}
+              {initials(session?.user.name)}
             </div>
           </div>
         </header>

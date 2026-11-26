@@ -1,4 +1,5 @@
-﻿const { test, afterEach, after } = require('node:test');
+const { componentRequire } = require('./helpers/load-component.cjs');
+const { test, afterEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -33,6 +34,7 @@ function harness(permissions = ['product.create', 'product.update', 'product.del
     if (name.endsWith('catalog-local')) return { catalogScope: () => 'company-a', expireLocalCatalog: async () => {} };
     if (name.endsWith('auth-context')) return { useAuth: () => ({ session: { company: { id: 'company-a' }, permissions } }) };
     if (name.endsWith('lib/api')) return { ApiError: class extends Error {} };
+    if (name.includes('/components/')) return componentRequire(require('node:path').join(__dirname, '../src/pages/catalog/CategoriesPage.tsx'), name);
     return require(name);
   } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); clients.push(client);

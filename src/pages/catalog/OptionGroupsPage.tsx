@@ -1,11 +1,12 @@
 ﻿import { useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { Plus, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../../features/auth/auth-context';
 import { catalogScope, expireLocalCatalog } from '../../features/catalog/catalog-local';
 import { createOption, createOptionGroup, listOptionGroups, updateOption, updateOptionGroup } from '../../features/catalog/catalog.api';
 import type { CatalogOption, OptionGroup } from '../../features/catalog/catalog.types';
 import { ApiError } from '../../lib/api';
+import { LoadingState, EmptyState } from '../../components/ui/States';
 
 const money = (value: string) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value));
 type Editor = { kind: 'group'; group?: OptionGroup } | { kind: 'option'; group: OptionGroup; option?: CatalogOption };
@@ -107,7 +108,7 @@ function OptionGroupsManager({ companyId, permissions }: { companyId?: string; p
         {canEdit && <div className="category-actions"><button disabled={busy} aria-label={`Editar ${option.name}`} onClick={() => open({ kind: 'option', group, option })}>Editar</button><button disabled={busy} aria-label={`${option.active ? 'Desativar' : 'Ativar'} ${option.name}`} onClick={() => toggle(option.name, option.active, () => updateOption(group.id, option.id, { active: !option.active }))}>{option.active ? 'Desativar' : 'Ativar'}</button></div>}
       </li>)}</ul>{!group.options.length && <p>Nenhum adicional neste grupo.</p>}
     </article>)}</div>
-    {query.isPending && <div className="orders-empty" role="status"><RefreshCw className="spin" /><span>Carregando adicionais…</span></div>}
-    {query.isSuccess && !query.data.length && <div className="orders-empty"><SlidersHorizontal size={31} /><strong>Nenhum grupo de adicionais</strong><span>Crie opções como tamanho, ponto ou acompanhamentos.</span></div>}
+    {query.isPending && <LoadingState label="Carregando adicionais…"/>}
+    {query.isSuccess && !query.data.length && <EmptyState icon={SlidersHorizontal} title="Nenhum grupo de adicionais" description="Crie opções como tamanho, ponto ou acompanhamentos."/>}
   </section>;
 }

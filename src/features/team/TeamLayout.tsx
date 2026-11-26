@@ -1,16 +1,19 @@
 import { Building2, ShieldCheck, Users } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
+import { ModuleHeader, ModuleTabs } from '../../components/layout/ModuleHeader'
+
+const tabs = [
+  { to: '/equipe', label: 'Membros', icon: Users, end: true },
+  { to: '/equipe/papeis', label: 'Papéis e permissões', icon: ShieldCheck },
+  { to: '/equipe/unidades', label: 'Unidades', icon: Building2 },
+]
 
 export function TeamLayout() {
-  return <div className="team-module page-enter">
-    <div className="team-heading">
-      <div><span className="eyebrow">Pessoas e acessos</span><h1>Equipe</h1><p>Gerencie membros, funções e unidades de trabalho.</p></div>
+  return (
+    <div className="team-module page-enter">
+      <ModuleHeader className="team-heading" eyebrow="Pessoas e acessos" title="Equipe" description="Gerencie membros, funções e unidades de trabalho." />
+      <ModuleTabs tabs={tabs} label="Seções da equipe" />
+      <Outlet />
     </div>
-    <nav className="orders-tabs" aria-label="Seções da equipe">
-      <NavLink to="/equipe" end><Users size={16}/> Membros</NavLink>
-      <NavLink to="/equipe/papeis"><ShieldCheck size={16}/> Papéis e permissões</NavLink>
-      <NavLink to="/equipe/unidades"><Building2 size={16}/> Unidades</NavLink>
-    </nav>
-    <Outlet />
-  </div>
+  )
 }

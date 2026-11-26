@@ -11,6 +11,15 @@ export type AuthContextValue = {
   logout: () => Promise<void>
 }
 
+/**
+ * Who the cached server data belongs to. Switching establishment keeps the identity, because
+ * those queries are keyed by establishment; any other change means another tenant or user.
+ */
+export const sessionIdentity = (session: AuthSession | null) =>
+  session
+    ? [session.user.id, session.company?.id ?? '', session.role, session.impersonation?.platformAdminUserId ?? ''].join(':')
+    : ''
+
 export const AuthContext = createContext<AuthContextValue | null>(null)
 
 export const useAuth = () => {

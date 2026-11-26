@@ -13,6 +13,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../features/auth/auth-context";
 import { listProducts } from "../../features/catalog/catalog.api";
+import { unitPriceCents } from "../../features/catalog/pricing";
+import { requiresOptionChoice } from "../../features/catalog/options";
 import type {
   Product,
   ProductVariant,
@@ -30,6 +32,7 @@ import {
   type Sale,
 } from "../../features/sales/sales.types";
 import { ApiError } from "../../lib/api";
+import { invalidateAfter, queryRoots } from "../../lib/query-keys";
 import "./sale.css";
 
 type Line = {
@@ -49,35 +52,6 @@ const message = (error: unknown) =>
   error instanceof Error
     ? error.message
     : "Não foi possível concluir a operação.";
-function unitPrice(
-  product: Product,
-  variant: ProductVariant | undefined,
-  establishmentId: string,
-) {
-  const now = Date.now();
-  const prices = product.prices
-    .filter(
-      (price) =>
-        price.active &&
-        (!price.establishmentId || price.establishmentId === establishmentId) &&
-        (!price.productVariantId || price.productVariantId === variant?.id) &&
-        (!price.startsAt || Date.parse(price.startsAt) <= now) &&
-        (!price.endsAt || Date.parse(price.endsAt) > now),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.productVariantId === variant?.id) -
-          Number(a.productVariantId === variant?.id) ||
-        Number(b.establishmentId === establishmentId) -
-          Number(a.establishmentId === establishmentId),
-    );
-  return Math.round(
-    (prices[0]
-      ? Number(prices[0].amount)
-      : Number(product.basePrice) + Number(variant?.priceAdjustment ?? 0)) *
-      100,
-  );
-}
 
 export function SalePage() {
   const { currentEstablishment } = useAuth();
@@ -111,7 +85,7 @@ function SaleTerminal({ establishmentId }: { establishmentId: string }) {
   const [pixOrder, setPixOrder] = useState<{ id: string; received: boolean } | null>(null);
   const [submission, setSubmission] = useState<Submission | null>(null);
   const sessions = useQuery({
-    queryKey: ["cash-sessions", "open", establishmentId],
+    queryKey: [queryRoots.cashSessions, "open", establishmentId],
     queryFn: () => listCashSessions(establishmentId, "OPEN"),
   });
   const available = sessions.data ?? [];
@@ -135,19 +109,11 @@ function SaleTerminal({ establishmentId }: { establishmentId: string }) {
       setMethod("");
       setError("");
       requestAnimationFrame(() => skuInput.current?.focus());
-      for (const key of [
-        "cash-sessions",
-        "cash-session",
-        "stock",
-        "orders",
-        "reports",
-        "dashboard",
-      ])
-        void client.invalidateQueries({ queryKey: [key] });
+      void invalidateAfter(client, "saleChanged");
     },
   });
   const preparation = useMutation({ mutationFn: (request: Submission) => prepareQuickPix(request.input, request.key),
-    onSuccess: result => { setPixSale(result); setPixReceived(false); setPixFinalized(false); setPaying(false); setSubmission(null); void client.invalidateQueries({ queryKey: ['orders'] }) },
+    onSuccess: result => { setPixSale(result); setPixReceived(false); setPixFinalized(false); setPaying(false); setSubmission(null); void invalidateAfter(client, 'orderChanged') },
   });
   const locked = sale.isPending || preparation.isPending || submission !== null || pixSale !== null;
   const closePix = () => {
@@ -210,12 +176,7 @@ function SaleTerminal({ establishmentId }: { establishmentId: string }) {
           "Esse código está cadastrado em mais de um item. Corrija o cadastro para continuar.",
         );
       const { product, variant } = matches[0]!;
-      if (
-        product.optionGroups.some(
-          (group) =>
-            group.active && (group.required || group.minSelections > 0),
-        )
-      )
+      if (requiresOptionChoice(product))
         throw new Error(
           "Este produto exige adicionais. Utilize a tela de novo pedido para escolher as opções.",
         );
@@ -225,7 +186,7 @@ function SaleTerminal({ establishmentId }: { establishmentId: string }) {
         throw new Error("A quantidade máxima por item é 999999.");
       if (!existing && lines.length >= 100)
         throw new Error("A venda permite até 100 produtos diferentes.");
-      const unitCents = unitPrice(product, variant, establishmentId);
+      const unitCents = unitPriceCents(product, variant, establishmentId);
       if (!Number.isFinite(unitCents) || unitCents < 0)
         throw new Error("O produto não possui um preço válido.");
       setLines((current) =>
@@ -279,7 +240,7 @@ function SaleTerminal({ establishmentId }: { establishmentId: string }) {
           productId: line.product.id,
           productVariantId: line.variant?.id,
           quantity: line.quantity,
-          options: [] as never[],
+          options: [],
           discount: 0,
         })),
         discount: 0,
