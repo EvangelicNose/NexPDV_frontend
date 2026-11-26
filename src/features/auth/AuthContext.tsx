@@ -1,18 +1,31 @@
-import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
 import { AUTH_SESSION_CHANGED_EVENT, apiRequest, loginRequest, readDefaultEstablishment, readPlatformAdminSession, readSession, saveDefaultEstablishment, savePlatformAdminSession, saveSession, type AuthSession } from '../../lib/api'
-import { AuthContext, type AuthContextValue } from './auth-context'
+import { AuthContext, sessionIdentity, type AuthContextValue } from './auth-context'
 import { restoreSession } from '../../lib/api'
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const queryClient = useQueryClient()
   const [session, setSession] = useState<AuthSession | null>(() => readSession())
   const [restoring, setRestoring] = useState(() => !readSession())
+  const identity = useRef(sessionIdentity(session))
   useEffect(() => {
+    // saveSession() dispatches this event synchronously for every login, logout, connect-as,
+    // impersonation exit and failed refresh, so the cache is dropped before the next render.
     const synchronizeSession = (event: Event) => {
-      setSession((event as CustomEvent<AuthSession | null>).detail)
+      const next = (event as CustomEvent<AuthSession | null>).detail
+      const nextIdentity = sessionIdentity(next)
+      if (nextIdentity !== identity.current) {
+        identity.current = nextIdentity
+        // Cancel first so in-flight requests of the previous identity cannot repopulate the cache.
+        void queryClient.cancelQueries()
+        queryClient.clear()
+      }
+      setSession(next)
     }
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, synchronizeSession)
     return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, synchronizeSession)
-  }, [])
+  }, [queryClient])
   useEffect(() => {
     if (readSession()) {
       setRestoring(false)

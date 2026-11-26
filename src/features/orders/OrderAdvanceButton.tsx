@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { advanceOrder } from './orders.api'
+import { invalidateAfter, queryRoots } from '../../lib/query-keys'
 import { getNextOrderStatus, orderStatus, type Order } from './orders.types'
 
 export function OrderAdvanceButton({ order }: { order: Pick<Order, 'id' | 'status'> & { sale?: Order['sale'] } }) {
@@ -9,11 +10,8 @@ export function OrderAdvanceButton({ order }: { order: Pick<Order, 'id' | 'statu
   const mutation = useMutation({
     mutationFn: () => advanceOrder(order),
     onSuccess: async updated => {
-      queryClient.setQueryData(['order', order.id], updated)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['orders'] }),
-        queryClient.invalidateQueries({ queryKey: ['orders-board'] }),
-      ])
+      queryClient.setQueryData([queryRoots.order, order.id], updated)
+      await invalidateAfter(queryClient, 'orderChanged')
     },
   })
   if (!next || order.sale) return null

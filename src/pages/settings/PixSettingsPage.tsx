@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { useAuth } from '../../features/auth/auth-context'
 import { getPaymentSettings, updatePaymentSettings, type PaymentSettings, type PixKeyType } from '../../features/payment-settings/payment-settings.api'
 import { ApiError } from '../../lib/api'
-import { SettingsTabs } from './SettingsTabs'
+import { SettingsHeader } from './SettingsTabs'
 import './settings.css'
 
 const normalizeReceiver = (value: string) => value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
@@ -87,8 +87,7 @@ export function PixSettingsPage() {
   const canEdit = session?.role === 'PLATFORM_ADMIN' || Boolean(session?.permissions?.includes('establishment.update'))
   const query = useQuery({ queryKey: ['payment-settings', companyId, id], queryFn: () => getPaymentSettings(id!), enabled: Boolean(companyId && id && canRead) })
   return <div className="settings-page page-enter">
-    <div className="catalog-heading"><div><span className="eyebrow">Preferências e operação</span><h1>Configurações</h1><p>Gerencie as configurações do seu estabelecimento.</p></div></div>
-    <SettingsTabs/>
+    <SettingsHeader/>
     <section className="settings-local-panel">
       <header className="settings-local-heading"><span className="settings-icon"><QrCode size={24}/></span><div><h2>Pix</h2><p>Configure os dados de recebimento do estabelecimento.</p></div></header>
       <div className="settings-scope"><strong>{session?.company?.tradeName}</strong><span>{currentEstablishment?.name}</span></div>

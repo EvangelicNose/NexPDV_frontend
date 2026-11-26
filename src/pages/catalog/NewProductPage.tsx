@@ -2,7 +2,6 @@ import { catalogScope } from "../../features/catalog/catalog-local";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   Barcode,
   Boxes,
   ImagePlus,
@@ -10,7 +9,7 @@ import {
   PackagePlus,
   Tags,
 } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/auth-context";
 import {
@@ -25,8 +24,14 @@ import {
   type ProductForm,
 } from "../../features/catalog/product-form.schema";
 import { ApiError } from "../../lib/api";
+import { queryRoots } from "../../lib/query-keys";
+import { BackLink } from "../../components/ui/BackLink";
+import { PageHeading } from "../../components/layout/PageHeading";
+import { FormField } from "../../components/ui/FormField";
+import { ToggleField } from "../../components/ui/ToggleField";
+import { MoneyInput } from "../../components/ui/MoneyInput";
+import { centsToDecimal, decimalToCents } from "../../lib/money";
 
-const decimal = (value: string) => Number(value.replace(",", "."));
 
 export function NewProductPage() {
   return <ProductEditor />;
@@ -42,6 +47,7 @@ export function ProductEditor({ product }: { product?: Product }) {
   });
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -54,8 +60,8 @@ export function ProductEditor({ product }: { product?: Product }) {
       description: product?.description ?? "",
       sku: product?.sku ?? "",
       barcode: product?.barcode ?? "",
-      basePrice: product?.basePrice.replace(".", ",") ?? "",
-      costPrice: product?.costPrice?.replace(".", ",") ?? "",
+      basePrice: decimalToCents(product?.basePrice),
+      costPrice: decimalToCents(product?.costPrice),
       active: product?.active ?? true,
       trackInventory: product?.trackInventory ?? false,
     },
@@ -71,11 +77,8 @@ export function ProductEditor({ product }: { product?: Product }) {
           description: product.description ?? null,
           sku: product.sku ?? null,
           barcode: product.barcode ?? null,
-          basePrice: Number(product.basePrice),
-          costPrice:
-            product.costPrice === null || product.costPrice === undefined
-              ? null
-              : Number(product.costPrice),
+          basePrice: decimalToCents(product.basePrice),
+          costPrice: decimalToCents(product.costPrice),
           type: product.type,
           active: product.active,
           trackInventory: product.trackInventory,
@@ -86,23 +89,29 @@ export function ProductEditor({ product }: { product?: Product }) {
           description: values.description.trim() || null,
           sku: values.sku.trim() || null,
           barcode: values.barcode.trim() || null,
-          basePrice: decimal(values.basePrice),
-          costPrice: values.costPrice ? decimal(values.costPrice) : null,
+          basePrice: values.basePrice,
+          costPrice: values.costPrice,
           type: values.type,
           active: values.active,
           trackInventory: values.trackInventory,
         };
-        const changes = Object.fromEntries(
+        const diff = Object.fromEntries(
           Object.entries(next).filter(
             ([key, value]) => value !== original[key as keyof typeof original],
           ),
-        ) as UpdateProductInput;
+        ) as Partial<typeof next>;
+        // Prices are compared in cents and sent to the API in reais.
+        const changes: UpdateProductInput = {
+          ...diff,
+          ...(diff.basePrice != null && { basePrice: Number(centsToDecimal(diff.basePrice)) }),
+          ...("costPrice" in diff && { costPrice: diff.costPrice == null ? null : Number(centsToDecimal(diff.costPrice)) }),
+        } as UpdateProductInput;
         if (Object.keys(changes).length) {
           const updated = await updateProduct(product.id, changes);
           queryClient.setQueryData(["product", product.id], updated);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: ["products", catalogScope()] }),
-            queryClient.invalidateQueries({ queryKey: ["stock"] }),
+            queryClient.invalidateQueries({ queryKey: [queryRoots.stock] }),
           ]);
         }
         navigate(`/catalogo/produtos/${product.id}`, { replace: true });
@@ -117,8 +126,8 @@ export function ProductEditor({ product }: { product?: Product }) {
         }),
         ...(values.sku.trim() && { sku: values.sku.trim() }),
         ...(values.barcode.trim() && { barcode: values.barcode.trim() }),
-        basePrice: decimal(values.basePrice),
-        ...(values.costPrice && { costPrice: decimal(values.costPrice) }),
+        basePrice: Number(centsToDecimal(values.basePrice!)),
+        ...(values.costPrice !== null && { costPrice: Number(centsToDecimal(values.costPrice)) }),
         type: values.type,
         active: values.active,
         trackInventory: values.trackInventory,
@@ -137,22 +146,18 @@ export function ProductEditor({ product }: { product?: Product }) {
 
   return (
     <form className="product-editor page-enter" onSubmit={submit} noValidate>
-      <Link
-        className="back-link"
-        to={product ? `/catalogo/produtos/${product.id}` : "/catalogo"}
-      >
-        <ArrowLeft size={16} />{" "}
+      <BackLink to={product ? `/catalogo/produtos/${product.id}` : "/catalogo"}>
         {product ? "Voltar ao produto" : "Voltar ao catálogo"}
-      </Link>
-      <div className="order-editor-heading">
-        <span className="eyebrow">{product ? "Catálogo" : "Cadastro"}</span>
-        <h1>{product ? "Editar produto" : "Novo produto"}</h1>
-        <p>
-          {product
+      </BackLink>
+      <PageHeading
+        eyebrow={product ? "Catálogo" : "Cadastro"}
+        title={product ? "Editar produto" : "Novo produto"}
+        description={
+          product
             ? "Atualize os dados comerciais e as configurações do produto."
-            : "Preencha os dados comerciais e configure como o item será vendido."}
-        </p>
-      </div>
+            : "Preencha os dados comerciais e configure como o item será vendido."
+        }
+      />
       {errors.root?.serverError && (
         <div className="form-error product-form-error" role="alert">
           {errors.root.serverError.message}
@@ -172,7 +177,8 @@ export function ProductEditor({ product }: { product?: Product }) {
                 </div>
               </header>
               <div className="product-form-grid">
-                <ProductField
+                <FormField
+                  className="product-field"
                   label="Nome do produto"
                   error={errors.name?.message}
                   wide
@@ -182,8 +188,9 @@ export function ProductEditor({ product }: { product?: Product }) {
                     placeholder="Ex.: Hambúrguer artesanal"
                     autoFocus
                   />
-                </ProductField>
-                <ProductField
+                </FormField>
+                <FormField
+                  className="product-field"
                   label="Categoria"
                   error={errors.categoryId?.message}
                 >
@@ -223,14 +230,15 @@ export function ProductEditor({ product }: { product?: Product }) {
                       </button>
                     </small>
                   )}
-                </ProductField>
-                <ProductField label="Tipo" error={errors.type?.message}>
+                </FormField>
+                <FormField className="product-field" label="Tipo" error={errors.type?.message}>
                   <select {...register("type")}>
                     <option value="STANDARD">Produto padrão</option>
                     <option value="COMBO">Combo</option>
                   </select>
-                </ProductField>
-                <ProductField
+                </FormField>
+                <FormField
+                  className="product-field"
                   label="Descrição"
                   error={errors.description?.message}
                   wide
@@ -240,7 +248,7 @@ export function ProductEditor({ product }: { product?: Product }) {
                     {...register("description")}
                     placeholder="Descreva o produto para a equipe e clientes"
                   />
-                </ProductField>
+                </FormField>
               </div>
             </section>
             <section className="catalog-panel">
@@ -251,13 +259,14 @@ export function ProductEditor({ product }: { product?: Product }) {
                 </div>
               </header>
               <div className="product-form-grid">
-                <ProductField label="SKU" error={errors.sku?.message} optional>
+                <FormField className="product-field" label="SKU" error={errors.sku?.message} optional>
                   <div className="input-with-icon">
                     <Tags size={16} />
                     <input {...register("sku")} placeholder="SKU-001" />
                   </div>
-                </ProductField>
-                <ProductField
+                </FormField>
+                <FormField
+                  className="product-field"
                   label="Código de barras"
                   error={errors.barcode?.message}
                   optional
@@ -270,25 +279,19 @@ export function ProductEditor({ product }: { product?: Product }) {
                       inputMode="numeric"
                     />
                   </div>
-                </ProductField>
-                <label className="toggle-row field-wide">
-                  <input type="checkbox" {...register("trackInventory")} />
-                  <span />
-                  <div>
-                    <strong>Controlar estoque</strong>
-                    <small>Movimentar o saldo deste produto nas vendas.</small>
-                  </div>
-                </label>
-                <label className="toggle-row field-wide">
-                  <input type="checkbox" {...register("active")} />
-                  <span />
-                  <div>
-                    <strong>Produto ativo</strong>
-                    <small>
-                      Disponibilizar o produto para venda e novos pedidos.
-                    </small>
-                  </div>
-                </label>
+                </FormField>
+                <ToggleField
+                  className="toggle-row field-wide"
+                  title="Controlar estoque"
+                  description="Movimentar o saldo deste produto nas vendas."
+                  {...register("trackInventory")}
+                />
+                <ToggleField
+                  className="toggle-row field-wide"
+                  title="Produto ativo"
+                  description="Disponibilizar o produto para venda e novos pedidos."
+                  {...register("active")}
+                />
               </div>
             </section>
           </div>
@@ -308,33 +311,29 @@ export function ProductEditor({ product }: { product?: Product }) {
                   <h2>Valores do produto</h2>
                 </div>
               </header>
-              <ProductField
+              <FormField
+                  className="product-field"
                 label="Valor de venda"
                 error={errors.basePrice?.message}
               >
-                <div className="price-editor">
-                  <span>R$</span>
-                  <input
-                    {...register("basePrice")}
-                    inputMode="decimal"
-                    placeholder="0,00"
-                  />
-                </div>
-              </ProductField>
-              <ProductField
+                <Controller
+                  control={control}
+                  name="basePrice"
+                  render={({ field }) => <MoneyInput className="price-editor" ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value} onChange={field.onChange} />}
+                />
+              </FormField>
+              <FormField
+                  className="product-field"
                 label="Custo"
                 error={errors.costPrice?.message}
                 optional
               >
-                <div className="price-editor cost-price-editor">
-                  <span>R$</span>
-                  <input
-                    {...register("costPrice")}
-                    inputMode="decimal"
-                    placeholder="0,00"
-                  />
-                </div>
-              </ProductField>
+                <Controller
+                  control={control}
+                  name="costPrice"
+                  render={({ field }) => <MoneyInput className="price-editor cost-price-editor" ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value} onChange={field.onChange} />}
+                />
+              </FormField>
               <button
                 className="primary-button"
                 disabled={isSubmitting || !session?.company?.id}
@@ -372,32 +371,5 @@ export function ProductEditor({ product }: { product?: Product }) {
         </div>
       </fieldset>
     </form>
-  );
-}
-
-function ProductField({
-  label,
-  optional,
-  error,
-  wide,
-  children,
-}: {
-  label: string;
-  optional?: boolean;
-  error?: string;
-  wide?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <label
-      className={`product-field ${wide ? "field-wide" : ""} ${error ? "has-error" : ""}`}
-    >
-      <span>
-        {label}
-        {optional && <small>Opcional</small>}
-      </span>
-      {children}
-      {error && <small className="field-error">{error}</small>}
-    </label>
   );
 }

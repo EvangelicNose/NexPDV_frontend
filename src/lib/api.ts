@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3333'
+export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3333'
 const SESSION_KEY = 'nexpdv.session'
 const PLATFORM_ADMIN_SESSION_KEY = 'nexpdv.platform-admin-session'
 const DEFAULT_ESTABLISHMENT_PREFIX = 'nexpdv.default-establishment'

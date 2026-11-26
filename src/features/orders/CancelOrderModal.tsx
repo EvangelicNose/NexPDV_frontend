@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { RefreshCw, X, XCircle } from 'lucide-react'
 import { ApiError } from '../../lib/api'
+import { invalidateAfter, queryRoots } from '../../lib/query-keys'
 import { listCashSessions } from '../cash/cash.api'
 import { cancelSale } from '../sales/sales.api'
 import { cancelOrder } from './orders.api'
@@ -17,7 +18,7 @@ export function CancelOrderModal({ order, onClose }: { order: Order; onClose: ()
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const needsCash = Boolean(order.sale?.payments.some(payment => payment.method === 'CASH' && payment.status !== 'REFUNDED' && Number(payment.amount) > 0))
   const sessions = useQuery({
-    queryKey: ['cash-sessions', 'open', order.establishmentId],
+    queryKey: [queryRoots.cashSessions, 'open', order.establishmentId],
     queryFn: () => listCashSessions(order.establishmentId, 'OPEN'),
     enabled: needsCash,
   })
@@ -37,10 +38,8 @@ export function CancelOrderModal({ order, onClose }: { order: Order; onClose: ()
       return cancelOrder(order.id, reason.trim(), idempotencyKey)
     },
     onSuccess: updated => {
-      queryClient.setQueryData(['order', order.id], updated)
-      for (const key of ['order', 'orders', 'orders-board', 'cash-sessions', 'cash-session', 'stock', 'stock-movements', 'sales', 'reports-overview', 'tabs']) {
-        void queryClient.invalidateQueries({ queryKey: [key] })
-      }
+      queryClient.setQueryData([queryRoots.order, order.id], updated)
+      void invalidateAfter(queryClient, 'saleChanged')
       onClose()
     },
   })

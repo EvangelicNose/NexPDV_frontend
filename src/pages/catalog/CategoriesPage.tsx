@@ -1,11 +1,12 @@
 ﻿import { useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Grid2X2, Plus, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, Grid2X2, Plus } from 'lucide-react';
 import { useAuth } from '../../features/auth/auth-context';
 import { catalogScope, expireLocalCatalog } from '../../features/catalog/catalog-local';
 import { createCategory, deleteCategory, listCategories, listProducts, updateCategory } from '../../features/catalog/catalog.api';
 import type { Category } from '../../features/catalog/catalog.types';
 import { ApiError } from '../../lib/api';
+import { LoadingState, EmptyState } from '../../components/ui/States';
 
 export function CategoriesPage() {
   const { session } = useAuth();
@@ -115,7 +116,7 @@ function CategoryManager({ permissions, companyId }: { permissions: string[]; co
         {canDelete && <button disabled={busy} onClick={() => { setDeleting(category); setEditor(null); setError(''); setNotice(''); }}>Excluir</button>}
       </div>
     </article>)}</div>
-    {categories.isPending && <div className="orders-empty" role="status"><RefreshCw className="spin" /><span>Carregando categorias…</span></div>}
-    {categories.isSuccess && !items.length && <div className="orders-empty"><Grid2X2 size={31} /><strong>Nenhuma categoria cadastrada</strong></div>}
+    {categories.isPending && <LoadingState label="Carregando categorias…"/>}
+    {categories.isSuccess && !items.length && <EmptyState icon={Grid2X2} title="Nenhuma categoria cadastrada"/>}
   </section>;
 }

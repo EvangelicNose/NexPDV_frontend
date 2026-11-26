@@ -1,5 +1,6 @@
 import { apiRequest } from '../../lib/api'
 import type { CheckoutPayment, Sale } from './sales.types'
+import type { OrderItemOptionInput } from '../catalog/options'
 export const prepareOrderPix = (orderId: string, payments: CheckoutPayment[], key: string) =>
   apiRequest<Sale>(`/v1/orders/${orderId}/pix-sale`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ payments }) })
 export const prepareQuickPix = (input: QuickSaleInput, key: string) =>
@@ -18,20 +19,20 @@ export const cancelSale = (id: string, input: { reason: string; cashRegisterSess
 
 export type QuickSaleInput = {
   establishmentId: string
-  items: Array<{ productId: string; productVariantId?: string; quantity: number; options: never[]; discount: number }>
+  items: Array<{ productId: string; productVariantId?: string; quantity: number; options: OrderItemOptionInput[]; discount: number }>
   payments: CheckoutPayment[]
   discount: number
   fees: number
 }
 
-export const checkoutOrder = (orderId: string, payments: CheckoutPayment[]) =>
+export const checkoutOrder = (orderId: string, payments: CheckoutPayment[], idempotencyKey: string) =>
   apiRequest<Sale>(`/v1/orders/${orderId}/checkout`, {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify({ payments }),
   })
 
-export const createQuickSale = (input: QuickSaleInput, idempotencyKey: string = crypto.randomUUID()) =>
+export const createQuickSale = (input: QuickSaleInput, idempotencyKey: string) =>
   apiRequest<Sale>('/v1/sales/quick', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },

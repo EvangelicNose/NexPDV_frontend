@@ -5,6 +5,7 @@ import { CheckCircle2, CircleAlert, QrCode, RefreshCw, X } from "lucide-react";
 import { useAuth } from "../auth/auth-context";
 import { listCashSessions } from "../cash/cash.api";
 import { ApiError } from "../../lib/api";
+import { invalidateAfter, queryRoots } from "../../lib/query-keys";
 import {
   createPixPayment,
   confirmPixPayment,
@@ -64,7 +65,7 @@ export function PixPaymentModal({
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const [processing, setProcessing] = useState(false);
-  const queryKey = ["pix-payments", companyId, establishmentId, saleId];
+  const queryKey = [queryRoots.pixPayments, companyId, establishmentId, saleId];
   const query = useQuery({
     queryKey,
     queryFn: () => listPixPayments(saleId),
@@ -92,7 +93,7 @@ export function PixPaymentModal({
       setCancelling(false);
     }
   }, [paymentId]);
-  const saleQueryKey = ["sale", companyId, establishmentId, saleId];
+  const saleQueryKey = [queryRoots.sale, companyId, establishmentId, saleId];
   const saleQuery = useQuery({
     queryKey: saleQueryKey,
     queryFn: () => getSale(saleId),
@@ -101,7 +102,7 @@ export function PixPaymentModal({
   });
   const isFinalized = Boolean(saleQuery.data?.finalizedAt);
   const sessions = useQuery({
-    queryKey: ["cash-sessions", "pix", companyId, establishmentId],
+    queryKey: [queryRoots.cashSessions, "pix", companyId, establishmentId],
     queryFn: () => listCashSessions(establishmentId, "OPEN"),
     enabled: canWrite && current?.status === "PENDING",
   });
@@ -116,16 +117,7 @@ export function PixPaymentModal({
       ...(existing ?? []).filter((item) => item.id !== payment.id),
       payment,
     ]);
-    void client.invalidateQueries({ queryKey });
-    for (const key of [
-      "order",
-      "orders",
-      "orders-board",
-      "cash-sessions",
-      "cash-session",
-      "reports-overview",
-    ])
-      void client.invalidateQueries({ queryKey: [key] });
+    void invalidateAfter(client, "saleChanged");
     setChecked(false);
     setReview(false);
     setCancelling(false);
@@ -141,18 +133,7 @@ export function PixPaymentModal({
     mutationFn: () => finalizeSale(saleId, finalizationKey.current),
     onSuccess: (sale) => {
       client.setQueryData(saleQueryKey, sale);
-      for (const key of [
-        "order",
-        "orders",
-        "orders-board",
-        "stock",
-        "stock-movements",
-        "tabs",
-        "tables",
-        "reports-overview",
-        "cash-sessions",
-      ])
-        void client.invalidateQueries({ queryKey: [key] });
+      void invalidateAfter(client, "saleChanged");
     },
     onError: () => {
       void saleQuery.refetch();

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { getProduct } from "../../features/catalog/catalog.api";
 import { ApiError } from "../../lib/api";
 import { ProductEditor } from "./NewProductPage";
+import { BackLink } from "../../components/ui/BackLink";
+import { LoadingState } from "../../components/ui/States";
 
 export function EditProductPage() {
   const { id = "" } = useParams();
@@ -13,12 +14,7 @@ export function EditProductPage() {
     enabled: Boolean(id),
   });
   if (query.isLoading)
-    return (
-      <div className="orders-empty" role="status">
-        <RefreshCw className="spin" />
-        <span>Carregando produto...</span>
-      </div>
-    );
+    return <LoadingState label="Carregando produto..." />;
   if (query.isError || !query.data)
     return (
       <section className="order-not-found" role="alert">
@@ -28,9 +24,7 @@ export function EditProductPage() {
             : "Não foi possível carregar o produto"}
         </strong>
         {query.error instanceof Error && <p>{query.error.message}</p>}
-        <Link className="back-link" to="/catalogo">
-          <ArrowLeft size={16} /> Voltar ao catálogo
-        </Link>
+        <BackLink to="/catalogo">Voltar ao catálogo</BackLink>
         <button
           type="button"
           className="secondary-button"

@@ -2,8 +2,6 @@ import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
   CheckCircle2,
-  Eye,
-  EyeOff,
   LoaderCircle,
   ShieldCheck,
 } from "lucide-react";
@@ -11,6 +9,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/brand/Logo";
 import { useAuth } from "../features/auth/auth-context";
 import { ApiError } from "../lib/api";
+import { PasswordInput } from "../components/ui/PasswordInput";
 
 export function LoginPage() {
   const { session, login } = useAuth();
@@ -18,7 +17,6 @@ export function LoginPage() {
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   if (session) return <Navigate to="/" replace />;
@@ -102,24 +100,14 @@ export function LoginPage() {
             </label>
             <label>
               Senha
-              <div className="password-field">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Sua senha"
-                  autoComplete="current-password"
-                  required
-                  minLength={8}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                >
-                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-                </button>
-              </div>
+              <PasswordInput
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Sua senha"
+                autoComplete="current-password"
+                required
+                minLength={8}
+              />
             </label>
             <div className="form-options">
               <label className="checkbox-label">

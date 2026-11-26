@@ -6,6 +6,7 @@ import { createReportExport, getReportExport, getReportOverview } from '../../fe
 import { ApiError } from '../../lib/api'
 import { SalesTable } from './SalesTable'
 import { CashRegisterSalesTable } from './CashRegisterSalesTable'
+import { queryRoots } from '../../lib/query-keys'
 
 const localIso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const initialPeriod = () => { const to = new Date(); const from = new Date(); from.setDate(to.getDate() - 29); return { from: localIso(from), to: localIso(to) } }
@@ -21,7 +22,7 @@ export function ReportsPage() {
   const establishmentId = currentEstablishment?.id ?? ''
   const [categoryId, setCategoryId] = useState('')
   const filters = useMemo(() => ({ establishmentId, ...period, categoryId: categoryId || undefined, topProductsLimit: 10 }), [establishmentId, period, categoryId])
-  const report = useQuery({ queryKey: ['reports-overview', filters], queryFn: () => getReportOverview(filters), enabled: Boolean(establishmentId) })
+  const report = useQuery({ queryKey: [queryRoots.reportsOverview, filters], queryFn: () => getReportOverview(filters), enabled: Boolean(establishmentId) })
   const [jobId, setJobId] = useState('')
   const exportMutation = useMutation({ mutationFn: () => createReportExport(filters), onMutate: () => setJobId(''), onSuccess: result => setJobId(result.jobId) })
   const exportJob = useQuery({ queryKey: ['report-export', jobId], queryFn: () => getReportExport(jobId), enabled: Boolean(jobId), retry: false, refetchInterval: query => query.state.status === 'error' || ['completed', 'failed'].includes(query.state.data?.status ?? '') ? false : 1200 })

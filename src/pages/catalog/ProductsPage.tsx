@@ -5,7 +5,6 @@ import {
   ChevronRight,
   PackageSearch,
   RefreshCw,
-  Search,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "../../features/auth/auth-context";
@@ -14,6 +13,8 @@ import {
   listCategories,
   listProducts,
 } from "../../features/catalog/catalog.api";
+import { SearchInput } from "../../components/ui/SearchInput";
+import { EmptyState, LoadingState } from "../../components/ui/States";
 const money = (value: string) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
     Number(value),
@@ -47,14 +48,11 @@ export function ProductsPage() {
   return (
     <section>
       <div className="catalog-filters">
-        <label className="order-search">
-          <Search size={17} />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar nome, SKU ou código de barras"
-          />
-        </label>
+        <SearchInput
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar nome, SKU ou código de barras"
+        />
         <select
           value={categoryId}
           onChange={(event) => setCategoryId(event.target.value)}
@@ -115,25 +113,22 @@ export function ProductsPage() {
         ))}
       </div>
       {products.isLoading && (
-        <div className="orders-empty">
-          <RefreshCw className="spin" />
-          <span>Carregando produtos...</span>
-        </div>
+        <LoadingState label="Carregando produtos..." />
       )}
       {products.isError && (
-        <div className="orders-empty" role="alert">
-          <strong>Não foi possível pesquisar os produtos</strong>
+        <EmptyState role="alert" title="Não foi possível pesquisar os produtos">
           <button type="button" onClick={() => void products.refetch()}>
             Tentar novamente
           </button>
-        </div>
+        </EmptyState>
       )}
       {!products.isLoading && !products.isError && !filtered.length && (
-        <div className="orders-empty">
-          <Box size={32} />
-          <strong>Nenhum produto encontrado</strong>
-          <span>Ajuste os filtros ou cadastre o primeiro produto.</span>
-        </div>
+        <EmptyState
+          icon={Box}
+          iconSize={32}
+          title="Nenhum produto encontrado"
+          description="Ajuste os filtros ou cadastre o primeiro produto."
+        />
       )}
     </section>
   );

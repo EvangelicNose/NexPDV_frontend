@@ -28,7 +28,7 @@ async function installPixFixture(page, options = {}) {
     const request = route.request(); const path = new URL(request.url()).pathname; const method = request.method();
     const reply = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ data }) });
     const fail = (code, message, status = 409) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error: { code, message } }) });
-    if (path.startsWith('/v1/products')) return reply(options.catalog ? [{ id: '66666666-6666-4666-8666-666666666666', name: 'Produto de teste', active: true, basePrice: '100.00', variants: [], prices: [], category: null }] : []);
+    if (path.startsWith('/v1/products')) return reply(options.catalog ? [{ id: '66666666-6666-4666-8666-666666666666', name: 'Produto de teste', active: true, basePrice: '100.00', variants: [], optionGroups: [], prices: [], category: null }] : []);
     if (path === '/v1/tabs') return reply([]);
     if (path === '/v1/sales/quick/pix') { state.calls.quickPix.push(request.postDataJSON()); state.prepared = true; return reply(sale(), 201); }
     if (path === '/v1/sales/quick') { state.calls.quickLegacy.push(request.postDataJSON()); return fail('PIX_MANUAL_FLOW_REQUIRED', 'Pix enviado ao fluxo antigo', 422); }

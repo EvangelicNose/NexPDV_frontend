@@ -43,6 +43,7 @@ import { NewAdminCompanyPage } from './pages/admin/NewAdminCompanyPage'
 import { EstablishmentSelectionPage } from './pages/EstablishmentSelectionPage'
 import { ReportsPage } from './pages/reports/ReportsPage'
 import { SalePage } from './pages/sales/SalePage'
+import { QuickSalePage } from './pages/sales/QuickSalePage'
 import { LocalDataPage } from './pages/settings/LocalDataPage'
 import { PixSettingsPage } from './pages/settings/PixSettingsPage'
 
@@ -56,6 +57,7 @@ export default function App() {
         <Route element={<TenantOnlyRoute />}><Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="venda" element={<SalePage />} />
+          <Route path="venda-rapida" element={<QuickSalePage />} />
           <Route path="configuracoes" element={<Navigate to="/configuracoes/dados-locais" replace />} />
           <Route path="configuracoes/dados-locais" element={<LocalDataPage />} />
           <Route path="configuracoes/pix" element={<PixSettingsPage />} />

@@ -12,18 +12,18 @@ export const updateCashRegister=(id:string,input:{name?:string;code?:string;acti
   method:'PATCH',
   body:JSON.stringify(input),
 })
-export const openCashRegister=(cashRegisterId:string,openingAmount:string)=>apiRequest<CashSession>(`/v1/cash-registers/${cashRegisterId}/open`,{
+export const openCashRegister=(cashRegisterId:string,openingAmount:string,idempotencyKey:string)=>apiRequest<CashSession>(`/v1/cash-registers/${cashRegisterId}/open`,{
   method:'POST',
-  headers:{'Idempotency-Key':crypto.randomUUID()},
+  headers:{'Idempotency-Key':idempotencyKey},
   body:JSON.stringify({openingAmount}),
 })
-export const closeCashSession=(sessionId:string,countedAmount:string)=>apiRequest<CashSession>(`/v1/cash-registers/sessions/${sessionId}/close`,{
+export const closeCashSession=(sessionId:string,countedAmount:string,idempotencyKey:string)=>apiRequest<CashSession>(`/v1/cash-registers/sessions/${sessionId}/close`,{
   method:'POST',
-  headers:{'Idempotency-Key':crypto.randomUUID()},
+  headers:{'Idempotency-Key':idempotencyKey},
   body:JSON.stringify({countedAmount}),
 })
-export const createCashMovement=(sessionId:string,input:{type:Extract<CashMovementType,'DEPOSIT'|'WITHDRAWAL'>;amount:string;reason:string})=>apiRequest<CashMovement>(`/v1/cash-registers/sessions/${sessionId}/movements`,{
+export const createCashMovement=(sessionId:string,input:{type:Extract<CashMovementType,'DEPOSIT'|'WITHDRAWAL'>;amount:string;reason:string},idempotencyKey:string)=>apiRequest<CashMovement>(`/v1/cash-registers/sessions/${sessionId}/movements`,{
   method:'POST',
-  headers:{'Idempotency-Key':crypto.randomUUID()},
+  headers:{'Idempotency-Key':idempotencyKey},
   body:JSON.stringify(input),
 })
