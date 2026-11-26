@@ -10,7 +10,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
-  Search,
   Settings,
   ShieldCheck,
   ShoppingCart,
