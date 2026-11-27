@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&family=Roboto:wght@500;600;700;800&display=swap");
 @import "./team.css";
 @import "./admin.css";
 @import "./admin-actions.css";
@@ -7,6 +7,7 @@
 @import "./checkout.css";
 @import "./reports.css";
 @import "./features/catalog/product-editor.css";
+@import "./login.css";
 
 :root {
   font-family: "Roboto", sans-serif;
@@ -54,11 +55,6 @@ h2,
 p {
   margin-top: 0;
 }
-h1,
-h2,
-.brand {
-  font-family: "Manrope", sans-serif;
-}
 .eyebrow {
   display: block;
   color: var(--green);
@@ -94,194 +90,6 @@ h2,
   border-radius: 10px 10px 10px 3px;
 }
 
-/* Login */
-.login-page {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: minmax(440px, 1.08fr) minmax(430px, 0.92fr);
-  background: #f9faf6;
-}
-.login-showcase {
-  position: relative;
-  overflow: hidden;
-  min-height: 100vh;
-  padding: 44px 6vw;
-  color: #f8fbf5;
-  background: linear-gradient(145deg, #183d2b 0%, #28593d 55%, #35694a 100%);
-  display: flex;
-  flex-direction: column;
-  isolation: isolate;
-}
-.login-showcase .brand {
-  position: relative;
-  z-index: 2;
-  color: white;
-}
-.login-showcase .brand strong {
-  color: var(--lime);
-}
-.showcase-orb {
-  position: absolute;
-  border-radius: 999px;
-  filter: blur(2px);
-  opacity: 0.22;
-  z-index: -1;
-}
-.orb-one {
-  width: 480px;
-  height: 480px;
-  background: #a7d65f;
-  right: -170px;
-  top: -160px;
-}
-.orb-two {
-  width: 400px;
-  height: 400px;
-  border: 1px solid #dff0ab;
-  left: -220px;
-  bottom: -110px;
-}
-.login-showcase::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.07;
-  background-image: radial-gradient(#fff 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom, transparent 5%, black 65%);
-}
-.showcase-copy {
-  margin: auto 34px;
-  max-width: 660px;
-  position: relative;
-  z-index: 2;
-}
-.showcase-copy h1 {
-  font-size: clamp(43px, 5vw, 70px);
-  line-height: 1.03;
-  letter-spacing: -3.5px;
-  margin: 0 0 24px;
-}
-.showcase-copy > p {
-  font-size: 17px;
-  line-height: 1.7;
-  color: #d7e2d9;
-  max-width: 530px;
-}
-.showcase-points {
-  display: flex;
-  gap: 22px;
-  flex-wrap: wrap;
-  margin-top: 35px;
-}
-.showcase-points span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: #eef4ec;
-  font-size: 13px;
-  font-weight: 600;
-}
-.showcase-card {
-  width: min(360px, 75%);
-  position: absolute;
-  right: 5vw;
-  bottom: 55px;
-  padding: 20px;
-  background: rgba(255, 255, 255, 0.11);
-  border: 1px solid rgba(255, 255, 255, 0.17);
-  backdrop-filter: blur(16px);
-  border-radius: 18px;
-  box-shadow: 0 20px 55px rgba(8, 29, 17, 0.22);
-}
-.showcase-card > div:first-child {
-  font-size: 12px;
-  color: #dbe7dc;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.showcase-card strong {
-  display: block;
-  font: 800 28px "Manrope";
-  margin-top: 14px;
-}
-.showcase-card small {
-  color: #c7d7ca;
-}
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  background: var(--lime);
-  border-radius: 50%;
-  box-shadow: 0 0 0 5px rgba(199, 228, 108, 0.13);
-}
-.mini-chart {
-  height: 45px;
-  display: flex;
-  align-items: flex-end;
-  gap: 5px;
-  margin: 18px 0 0 130px;
-}
-.mini-chart i {
-  flex: 1;
-  background: linear-gradient(var(--lime), rgba(199, 228, 108, 0.18));
-  border-radius: 3px 3px 0 0;
-}
-.showcase-foot {
-  margin: 0;
-  color: #9db2a3;
-  font-size: 11px;
-  letter-spacing: 0.05em;
-}
-.login-panel {
-  display: grid;
-  place-items: center;
-  padding: 42px;
-}
-.login-form-wrap {
-  width: min(100%, 430px);
-}
-.mobile-brand {
-  display: none;
-}
-.login-form-wrap h2 {
-  font-size: 38px;
-  letter-spacing: -1.7px;
-  margin: 0 0 10px;
-  color: #1d261f;
-}
-.form-intro {
-  color: var(--muted);
-  margin-bottom: 34px;
-}
-.login-form-wrap form {
-  display: grid;
-  gap: 20px;
-}
-.login-form-wrap form > label {
-  font-size: 13px;
-  font-weight: 700;
-  display: grid;
-  gap: 8px;
-  color: #384039;
-}
-.login-form-wrap input {
-  height: 50px;
-  width: 100%;
-  border: 1px solid #dfe3db;
-  border-radius: 11px;
-  background: white;
-  padding: 0 15px;
-  outline: none;
-  color: var(--ink);
-  transition: 0.2s;
-}
-.login-form-wrap input:focus {
-  border-color: #6c9a79;
-  box-shadow: 0 0 0 3px rgba(54, 107, 74, 0.1);
-}
 .password-field {
   position: relative;
 }
@@ -298,30 +106,6 @@ h2,
   color: #80877e;
   display: grid;
   place-items: center;
-}
-.form-options {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: -3px;
-  font-size: 12px;
-}
-.form-options a,
-.form-support a,
-.register-invite a {
-  color: var(--green);
-  font-weight: 700;
-}
-.checkbox-label {
-  display: flex !important;
-  grid-template-columns: auto auto !important;
-  gap: 8px !important;
-  align-items: center;
-}
-.checkbox-label input {
-  width: 15px;
-  height: 15px;
-  accent-color: var(--green);
 }
 .primary-button {
   height: 52px;
@@ -350,18 +134,6 @@ h2,
   border: 1px solid #f2c5bb;
   border-radius: 9px;
   padding: 11px 13px;
-}
-.register-invite {
-  text-align: center;
-  color: #70776f;
-  font-size: 13px;
-  margin: 27px 0 0;
-}
-.form-support {
-  text-align: center;
-  color: #8b9189;
-  font-size: 12px;
-  margin: 13px 0 0;
 }
 .spin {
   animation: spin 1s linear infinite;
@@ -538,7 +310,7 @@ h2,
   color: var(--green);
   display: grid;
   place-items: center;
-  font: 800 11px "Manrope";
+  font: 800 11px "Roboto";
 }
 .registration-card legend > div {
   display: grid;
@@ -951,7 +723,7 @@ h2,
   align-self: end;
 }
 .metric-card > strong {
-  font: 800 24px "Manrope";
+  font: 800 24px "Roboto";
   letter-spacing: -1px;
   margin-top: 8px;
   grid-column: 1/3;
@@ -1012,7 +784,7 @@ h2,
   font-size: 9px;
 }
 .chart-total strong {
-  font: 700 17px "Manrope";
+  font: 700 17px "Roboto";
 }
 .sales-chart-panel {
   min-height: 320px;
@@ -1156,7 +928,7 @@ h2,
   border: 0;
 }
 .product-rank {
-  font: 700 10px "Manrope";
+  font: 700 10px "Roboto";
   color: #a1a7a0;
 }
 .product-icon {
@@ -1317,19 +1089,6 @@ h2,
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
-  .showcase-card {
-    display: none;
-  }
-  .login-page {
-    grid-template-columns: 1fr 1fr;
-  }
-  .showcase-copy h1 {
-    font-size: 46px;
-  }
-  .showcase-points {
-    display: grid;
-    gap: 10px;
-  }
   .registration-layout {
     grid-template-columns: 270px minmax(0, 1fr);
   }
@@ -1344,23 +1103,6 @@ h2,
   }
 }
 @media (max-width: 760px) {
-  .login-page {
-    display: block;
-  }
-  .login-showcase {
-    display: none;
-  }
-  .login-panel {
-    min-height: 100vh;
-    padding: 30px 22px;
-  }
-  .mobile-brand {
-    display: block;
-    margin-bottom: 65px;
-  }
-  .login-form-wrap h2 {
-    font-size: 31px;
-  }
   .app-shell,
   .app-shell.is-collapsed {
     display: block;
@@ -1442,9 +1184,6 @@ h2,
   }
   .bar-chart {
     gap: 5px;
-  }
-  .showcase-foot {
-    display: none;
   }
   .registration-header {
     height: 66px;
@@ -2208,7 +1947,7 @@ h2,
   color: #8b928a;
 }
 .cash-metrics strong {
-  font: 800 16px "Manrope";
+  font: 800 16px "Roboto";
   margin-top: 5px;
 }
 .cash-panel {
@@ -2446,7 +2185,7 @@ h2,
   outline: 0;
   width: 100%;
   padding-left: 9px;
-  font: 700 17px "Manrope";
+  font: 700 17px "Roboto";
 }
 .opening-info {
   display: flex;
@@ -2702,7 +2441,7 @@ h2,
   color: #929990;
 }
 .cash-close-summary strong {
-  font: 800 12px "Manrope";
+  font: 800 12px "Roboto";
 }
 .cash-close-summary .balanced strong {
   color: #687068;
@@ -2777,7 +2516,7 @@ h2,
   color: #929990;
 }
 .cash-movement-summary strong {
-  font: 800 13px "Manrope";
+  font: 800 13px "Roboto";
 }
 .cash-movement-summary strong.positive {
   color: #39714d;
@@ -2987,7 +2726,7 @@ h2,
   align-items: center;
 }
 .product-card-body > div strong {
-  font: 800 13px "Manrope";
+  font: 800 13px "Roboto";
 }
 .product-card-body > div span {
   font-size: 8px;
@@ -3280,7 +3019,7 @@ h2,
   outline: 0;
   width: 100%;
   padding-left: 9px;
-  font: 700 17px "Manrope";
+  font: 700 17px "Roboto";
 }
 .cost-field small {
   float: right;
@@ -3428,7 +3167,7 @@ h2,
   font-size: 9px;
 }
 .product-price-card > strong {
-  font: 800 25px "Manrope";
+  font: 800 25px "Roboto";
   display: block;
   margin: 5px 0;
 }
@@ -3623,7 +3362,7 @@ h2,
   color: #8b928a;
 }
 .stock-metrics strong {
-  font: 800 19px "Manrope";
+  font: 800 19px "Roboto";
   margin-top: 4px;
 }
 .stock-filters {
@@ -4085,7 +3824,7 @@ h2,
 }
 .stock-entry-projected dd {
   color: var(--green);
-  font: 800 15px "Manrope";
+  font: 800 15px "Roboto";
 }
 .stock-entry-hint {
   display: flex;
@@ -4858,7 +4597,7 @@ h2,
   font-size: 9px;
 }
 .quick-sale-change strong {
-  font: 800 12px "Manrope";
+  font: 800 12px "Roboto";
 }
 .cash-terminal-modal {
   width: min(600px, 100%);

@@ -230,7 +230,7 @@
 }
 .pos-total strong {
   font:
-    800 34px "Manrope",
+    800 34px "Roboto",
     sans-serif;
   letter-spacing: -1px;
   color: var(--green-dark);
@@ -342,7 +342,7 @@
 }
 .pos-payment-total strong {
   font:
-    800 28px "Manrope",
+    800 28px "Roboto",
     sans-serif;
   color: var(--green-dark);
 }
