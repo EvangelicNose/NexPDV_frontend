@@ -70,7 +70,7 @@
   margin: 0;
 }
 .team-summary strong {
-  font: 800 17px "Manrope";
+  font: 800 17px "Roboto";
 }
 .team-summary small {
   font-size: 9px;
@@ -217,7 +217,7 @@
 }
 .role-card h3,
 .unit-card h3 {
-  font: 800 13px "Manrope";
+  font: 800 13px "Roboto";
   margin: 0;
 }
 .role-card header small {
