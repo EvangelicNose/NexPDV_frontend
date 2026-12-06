@@ -8,7 +8,6 @@
 @import "./checkout.css";
 @import "./reports.css";
 @import "./features/catalog/product-editor.css";
-@import "./login.css";
 
 @layer legacy {
 
