@@ -1,3 +1,4 @@
+@layer legacy {
 /* Venda rápida: catalog filters, product grid and cart. Layout, totals and payment cards come from sale.css. */
 .quick-sale-page .pos-grid {
   grid-template-columns: minmax(0, 1fr) 360px;
@@ -184,4 +185,6 @@
   .quick-sale-cart {
     max-height: none;
   }
+}
+
 }

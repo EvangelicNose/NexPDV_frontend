@@ -1,3 +1,4 @@
+@layer legacy {
 .team-heading {
   display: flex;
   align-items: flex-end;
@@ -489,4 +490,6 @@
   .team-establishments {
     grid-template-columns: 1fr;
   }
+}
+
 }

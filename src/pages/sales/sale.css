@@ -1,3 +1,4 @@
+@layer legacy {
 .pos-page {
   max-width: 1440px;
   margin: auto;
@@ -489,4 +490,6 @@ dialog.pos-modal-backdrop::backdrop {
   .pos-heading p {
     font-size: 12px;
   }
+}
+
 }

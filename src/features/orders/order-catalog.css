@@ -1,3 +1,4 @@
+@layer legacy {
 .order-editor .order-editor-grid {
   grid-template-columns: minmax(0, 1fr) 380px;
 }
@@ -216,4 +217,6 @@
 .product-picker-line-total strong {
   font-size: 15px;
   color: var(--green);
+}
+
 }

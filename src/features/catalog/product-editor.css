@@ -1,3 +1,4 @@
+@layer legacy {
 .product-detail-heading > .product-edit-link {
   min-height: 35px;
   padding: 0 11px;
@@ -25,4 +26,6 @@
   .product-detail-heading > .product-edit-link {
     grid-column: 1 / -1;
   }
+}
+
 }

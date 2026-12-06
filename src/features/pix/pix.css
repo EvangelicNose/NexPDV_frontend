@@ -1,3 +1,4 @@
+@layer legacy {
 .pix-modal {
   width: min(600px, calc(100% - 24px));
   max-height: calc(100dvh - 32px);
@@ -407,4 +408,6 @@
     line-height: 1.4;
     padding: 10px 12px;
   }
+}
+
 }

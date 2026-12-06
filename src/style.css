@@ -1,1 +1,22 @@
+/*
+ * Layer order: legacy stylesheets (index.css and the per-feature CSS files) live in the
+ * `legacy` layer, after Tailwind's base but before its utilities, so utility classes win
+ * over legacy rules while legacy rules still override preflight. index.css repeats this
+ * statement so the order holds whichever stylesheet the browser sees first.
+ */
+@layer theme, base, components, legacy, utilities;
 @import "tailwindcss";
+
+/* Design tokens, mirroring the CSS variables in index.css :root */
+@theme {
+  --font-sans: "Roboto", sans-serif;
+  --color-ink: #20251f;
+  --color-muted: #737a70;
+  --color-line: #e2e5dd;
+  --color-cream: #f4f5f0;
+  --color-green: #366b4a;
+  --color-green-dark: #244d35;
+  --color-lime: #c7e46c;
+  --color-coral: #e97c5f;
+  --color-amber: #e5aa4f;
+}
