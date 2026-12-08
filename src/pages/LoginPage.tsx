@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -22,7 +22,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   if (session) return <Navigate to="/" replace />;
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
     setLoading(true);
@@ -55,7 +55,7 @@ export function LoginPage() {
           </p>
         </header>
 
-        <div className="w-[min(100%,440px)] rounded-[18px] border border-[#eef0ea] bg-white px-[38px] pt-10 pb-8 shadow-[0_24px_60px_rgba(32,37,31,0.09)] max-[1050px]:px-[26px] max-[1050px]:pt-8 max-[1050px]:pb-[26px] max-[430px]:rounded-[14px] max-[430px]:px-[18px] max-[430px]:pt-[26px] max-[430px]:pb-[22px]">
+        <div className="w-[min(100%,440px)] rounded-[18px] border border-[#eef0ea] bg-white px-9.5 pt-10 pb-8 shadow-[0_24px_60px_rgba(32,37,31,0.09)] max-[1050px]:px-6.5 max-[1050px]:pt-8 max-[1050px]:pb-6.5 max-[430px]:rounded-[14px] max-[430px]:px-[18px] max-[430px]:pt-[26px] max-[430px]:pb-[22px]">
           <h2 className="mt-0 mb-7 text-[34px] tracking-[-1.2px] text-ink max-[430px]:text-[28px]">
             Login
           </h2>
