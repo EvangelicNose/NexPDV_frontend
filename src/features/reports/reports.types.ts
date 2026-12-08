@@ -42,4 +42,6 @@ export type ReportOverview = {
 }
 
 export type ReportFilters = { establishmentId: string; from: string; to: string; categoryId?: string; topProductsLimit?: number }
-export type ReportExport = { jobId: string; status: string; result?: ReportOverview; error?: string }
+export type ReportExportStatus = { jobId: string; status: string; error?: string }
+/** While the job runs the API answers with its JSON status; once completed it sends the XLSX file. */
+export type ReportExport = ReportExportStatus | { jobId: string; status: 'completed'; file: Blob; fileName?: string }

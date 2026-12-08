@@ -27,10 +27,11 @@ export function ReportsPage() {
   const exportMutation = useMutation({ mutationFn: () => createReportExport(filters), onMutate: () => setJobId(''), onSuccess: result => setJobId(result.jobId) })
   const exportJob = useQuery({ queryKey: ['report-export', jobId], queryFn: () => getReportExport(jobId), enabled: Boolean(jobId), retry: false, refetchInterval: query => query.state.status === 'error' || ['completed', 'failed'].includes(query.state.data?.status ?? '') ? false : 1200 })
   useEffect(() => {
-    if (exportJob.data?.status !== 'completed' || !exportJob.data.result) return
-    const blob = new Blob([JSON.stringify(exportJob.data.result, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob); const anchor = document.createElement('a')
-    anchor.href = url; anchor.download = `relatorio-${period.from}-${period.to}.json`; anchor.click(); URL.revokeObjectURL(url)
+    const job = exportJob.data
+    if (!job || !('file' in job)) return
+    const url = URL.createObjectURL(job.file); const anchor = document.createElement('a')
+    anchor.href = url; anchor.download = job.fileName ?? `relatorio-${period.from}-${period.to}.xlsx`; anchor.click()
+    setTimeout(() => URL.revokeObjectURL(url), 0)
     setJobId('')
   }, [exportJob.data, period])
   const applyPreset = (days: number) => { const to = new Date(); const from = new Date(); from.setDate(to.getDate() - days + 1); const next = { from: localIso(from), to: localIso(to) }; setDraft(next); setPeriod(next) }

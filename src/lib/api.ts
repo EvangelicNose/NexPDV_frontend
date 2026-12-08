@@ -139,7 +139,8 @@ export const restoreSession = (): Promise<AuthSession | null> => {
   return refreshing
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+/** Authenticated request that returns the raw Response (for files and other non-JSON bodies). */
+export async function apiResponse(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
   const session = readSession()
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
@@ -148,12 +149,17 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, retry 
   const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' })
   if (response.status === 401 && retry && session) {
     const renewed = await restoreSession()
-    if (renewed) return apiRequest<T>(path, init, false)
+    if (renewed) return apiResponse(path, init, false)
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as ApiErrorBody
     throw new ApiError(response.status, body.error?.code ?? 'REQUEST_FAILED', body.error?.message ?? 'Não foi possível concluir a operação.')
   }
+  return response
+}
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await apiResponse(path, init)
   if (response.status === 204) return undefined as T
   return ((await response.json()) as ApiEnvelope<T>).data
 }
