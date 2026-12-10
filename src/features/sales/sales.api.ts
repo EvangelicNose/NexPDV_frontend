@@ -10,7 +10,9 @@ export const finalizeSale = (id: string, key: string) => apiRequest<Sale>(`/v1/s
   method: 'POST', headers: { 'Idempotency-Key': key }, body: '{}',
 })
 
-export const cancelSale = (id: string, input: { reason: string; cashRegisterSessionId?: string; pixRefundConfirmed?: true }, idempotencyKey: string) =>
+export type CancelSaleInput = { reason: string; cashRegisterSessionId?: string; pixRefundConfirmed?: true }
+
+export const cancelSale = (id: string, input: CancelSaleInput, idempotencyKey: string) =>
   apiRequest<Sale>(`/v1/sales/${id}/cancel`, {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },

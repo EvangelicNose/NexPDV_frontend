@@ -41,7 +41,9 @@ import { AdminCompanyDetailsPage } from './pages/admin/AdminCompanyDetailsPage'
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage'
 import { NewAdminCompanyPage } from './pages/admin/NewAdminCompanyPage'
 import { EstablishmentSelectionPage } from './pages/EstablishmentSelectionPage'
+import { GeneralReportPage } from './pages/reports/GeneralReportPage'
 import { ReportsPage } from './pages/reports/ReportsPage'
+import { SalesReportPage } from './pages/reports/SalesReportPage'
 import { SalePage } from './pages/sales/SalePage'
 import { QuickSalePage } from './pages/sales/QuickSalePage'
 import { LocalDataPage } from './pages/settings/LocalDataPage'
@@ -91,7 +93,10 @@ export default function App() {
           </Route>
           <Route path="estoque/ajuste" element={<StockAdjustmentPage />} />
           <Route path="estoque/entrada" element={<StockEntryPage />} />
-          <Route path="relatorios" element={<ReportsPage />} />
+          <Route path="relatorios" element={<ReportsPage />}>
+            <Route index element={<GeneralReportPage />} />
+            <Route path="vendas" element={<SalesReportPage />} />
+          </Route>
           <Route path="equipe" element={<TeamLayout />}>
             <Route index element={<TeamMembersPage />} />
             <Route path="papeis" element={<TeamRolesPage />} />

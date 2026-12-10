@@ -1,0 +1,67 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { RefreshCw, X, XCircle } from 'lucide-react'
+import { ApiError } from '../../lib/api'
+import { queryRoots } from '../../lib/query-keys'
+import { listCashSessions } from '../cash/cash.api'
+import type { CancelSaleInput } from './sales.api'
+import type { SalePayment } from './sales.types'
+
+/**
+ * Cancellation form with the refund rules: cash goes back to an open register and a received Pix must be
+ * returned in the bank app first. `onConfirm` performs the request and what follows its success.
+ */
+export function CancelModal({ title, description, establishmentId, payments, failureMessage, onConfirm, onClose }: {
+  title: string
+  description: string
+  establishmentId: string
+  payments: SalePayment[]
+  failureMessage: string
+  onConfirm: (input: CancelSaleInput, idempotencyKey: string) => Promise<void>
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [reason, setReason] = useState('')
+  const [cashRegisterSessionId, setCashRegisterSessionId] = useState('')
+  const [pixRefundConfirmed, setPixRefundConfirmed] = useState(false)
+  const needsPixRefund = payments.some(payment => payment.method === 'PIX' && payment.pixTxid && ['APPROVED', 'PARTIALLY_REFUNDED'].includes(payment.status))
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
+  const needsCash = payments.some(payment => payment.method === 'CASH' && payment.status !== 'REFUNDED' && Number(payment.amount) > 0)
+  const sessions = useQuery({
+    queryKey: [queryRoots.cashSessions, 'open', establishmentId],
+    queryFn: () => listCashSessions(establishmentId, 'OPEN'),
+    enabled: needsCash,
+  })
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  const mutation = useMutation({
+    mutationFn: () => onConfirm({
+      reason: reason.trim(),
+      ...(needsCash && { cashRegisterSessionId }),
+      ...(needsPixRefund && pixRefundConfirmed && { pixRefundConfirmed: true as const }),
+    }, idempotencyKey),
+    onSuccess: onClose,
+  })
+  const valid = reason.trim().length >= 3 && reason.trim().length <= 500 && (!needsCash || Boolean(sessions.data?.some(session => session.id === cashRegisterSessionId))) && (!needsPixRefund || pixRefundConfirmed)
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (valid && !mutation.isPending) mutation.mutate()
+  }
+  const changeInput = () => {
+    mutation.reset()
+    setIdempotencyKey(crypto.randomUUID())
+  }
+  return <dialog ref={dialog} className="checkout-modal cancel-order-modal" aria-labelledby="cancel-order-title" onCancel={event => { event.preventDefault(); if (!mutation.isPending) onClose() }}>
+    <header><span><XCircle size={21}/></span><div><h2 id="cancel-order-title">{title}</h2><p>{description}</p></div><button type="button" onClick={onClose} disabled={mutation.isPending} aria-label="Fechar"><X size={19}/></button></header>
+    <form onSubmit={submit}>
+      <div className="checkout-fields">
+        <label className="checkout-wide" htmlFor="cancel-order-reason">Motivo do cancelamento<textarea id="cancel-order-reason" autoFocus required minLength={3} maxLength={500} rows={4} value={reason} disabled={mutation.isPending} onChange={event => { setReason(event.target.value); changeInput() }}/><small>Informe entre 3 e 500 caracteres.</small></label>
+        {needsCash && <label className="checkout-wide" htmlFor="cancel-order-cash">Caixa para devolução em dinheiro<select id="cancel-order-cash" required value={cashRegisterSessionId} disabled={mutation.isPending || sessions.isLoading} onChange={event => { setCashRegisterSessionId(event.target.value); changeInput() }}><option value="">{sessions.isLoading ? 'Carregando caixas...' : 'Selecione um caixa aberto'}</option>{sessions.data?.map(session => <option key={session.id} value={session.id}>{session.cashRegister.name} · {session.cashRegister.code}</option>)}</select>{sessions.isError ? <small role="alert">Não foi possível carregar os caixas. <button type="button" onClick={() => void sessions.refetch()}>Tentar novamente</button></small> : !sessions.isLoading && !sessions.data?.length ? <small role="alert">Abra um caixa neste estabelecimento para devolver o dinheiro.</small> : null}</label>}
+      </div>
+      {needsPixRefund && <><p className="pix-warning">Este cancelamento registra o estorno no NexPDV. A devolução do Pix deve ser realizada manualmente no aplicativo do banco.</p><label className="pix-check"><input type="checkbox" checked={pixRefundConfirmed} disabled={mutation.isPending} onChange={event => { setPixRefundConfirmed(event.target.checked); changeInput() }}/><span>Conferi a devolução do Pix na conta bancária antes de registrar o estorno.</span></label></>}
+      {mutation.isError && <div className="form-error" role="alert">{mutation.error instanceof ApiError ? mutation.error.message : failureMessage}</div>}
+      <footer><button type="button" className="secondary-button" onClick={onClose} disabled={mutation.isPending}>Voltar</button><button type="submit" className="cancel-order-button" disabled={!valid || mutation.isPending}>{mutation.isPending ? <RefreshCw size={16} className="spin"/> : <XCircle size={16}/>} {mutation.isPending ? 'Cancelando...' : 'Confirmar cancelamento'}</button></footer>
+    </form>
+  </dialog>
+}
