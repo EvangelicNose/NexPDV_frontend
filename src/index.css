@@ -455,8 +455,8 @@ p {
   top: 0;
   height: 100vh;
   padding: 26px 16px 18px;
-  background: #173b2a;
-  color: #dce7df;
+  background: #000000;
+  color: #e4e4e4;
   display: flex;
   flex-direction: column;
   z-index: 20;
@@ -502,7 +502,7 @@ p {
 }
 .navigation a.active {
   color: #193222;
-  background: var(--lime);
+  background: var(--line);
 }
 .navigation a svg,
 .sidebar-bottom svg {
@@ -769,7 +769,7 @@ p {
 }
 .panel-head > a {
   font-size: 11px;
-  color: var(--green);
+  color: #000000;
   font-weight: 700;
   display: flex;
   gap: 5px;
@@ -816,7 +816,7 @@ p {
 }
 .bar-fill {
   width: 100%;
-  background: linear-gradient(#79a55c, #3e744f);
+  background: linear-gradient(#808080, #000000);
   border-radius: 6px 6px 3px 3px;
   transition: height 0.5s;
 }
@@ -906,7 +906,7 @@ p {
 .progress i {
   display: block;
   height: 100%;
-  background: var(--green);
+  background: var(--muted);
   border-radius: 5px;
 }
 .products-panel,

@@ -10,10 +10,9 @@ const currency = (value?: string) => Number(value ?? 0).toLocaleString('pt-BR', 
 const paymentNames: Record<string, string> = { CASH: 'Dinheiro', PIX: 'Pix', CREDIT_CARD: 'Crédito', DEBIT_CARD: 'Débito', VOUCHER: 'Voucher', OTHER: 'Outros' }
 
 export function DashboardPage() {
-  const { session, currentEstablishment: establishment } = useAuth()
+  const { currentEstablishment: establishment } = useAuth()
   const to = new Date(); const from = new Date(); from.setDate(to.getDate() - 6)
   const filters = { establishmentId: establishment?.id ?? '', from: isoDate(from), to: isoDate(to) }
-  // Same root as the reports page, so sales, cash and stock changes refresh the dashboard too.
   const query = useQuery({
     queryKey: [queryRoots.reportsOverview, 'dashboard', filters],
     enabled: Boolean(establishment),
@@ -21,9 +20,8 @@ export function DashboardPage() {
   })
   const report = query.data
   const maxSale = Math.max(...(report?.salesByPeriod.map((item) => Number(item.net)) ?? [1]), 1)
-  const firstName = session?.user.name.split(' ')[0]
   return <div className="dashboard page-enter">
-    <div className="page-heading"><div><span className="eyebrow">Visão geral</span><h1>Bom trabalho, {firstName}.</h1><p>Acompanhe o pulso da sua operação nos últimos 7 dias.</p></div><button className="date-button"><CalendarDays size={18} /> Últimos 7 dias</button></div>
+    <div className="page-heading"><div><span className="eyebrow">Visão geral</span><p>Operação nos últimos 7 dias</p></div><button className="date-button"><CalendarDays size={18} /> Últimos 7 dias</button></div>
     {query.isError && <div className="notice error-notice"><div><strong>Não foi possível carregar os indicadores.</strong><span>Confirme se o backend está ativo e tente novamente.</span></div><button onClick={() => void query.refetch()}><RefreshCw size={16} /> Tentar novamente</button></div>}
     <section className="metric-grid">
       <MetricCard label="Vendas líquidas" value={query.isLoading ? '—' : currency(report?.sales.net)} icon={CircleDollarSign} tone="green" note="no período selecionado" />
@@ -44,4 +42,4 @@ export function DashboardPage() {
 
 function MetricCard({ label, value, icon: Icon, tone, note }: { label: string; value: string; icon: typeof CircleDollarSign; tone: string; note: string }) { return <article className="metric-card"><div className={`metric-icon ${tone}`}><Icon size={20} /></div><div className="metric-label">{label}</div><strong>{value}</strong><small>{note}</small></article> }
 function EmptyState({ text }: { text: string }) { return <div className="empty-state"><ShoppingBag size={22} /><span>{text}</span></div> }
-function EmptyChart() { return <div className="empty-chart">{[20,35,28,52,42,68,58].map((height, index) => <div className="bar-column muted" key={index}><div className="bar-track"><div className="bar-fill" style={{ height: `${height}%` }} /></div><span>—</span></div>)}<p>Sem vendas neste período.</p></div> }
+function EmptyChart() { return <div className="empty-chart">{[20, 35, 28, 52, 42, 68, 58].map((height, index) => <div className="bar-column muted" key={index}><div className="bar-track"><div className="bar-fill" style={{ height: `${height}%` }} /></div><span>—</span></div>)}<p>Sem vendas neste período.</p></div> }

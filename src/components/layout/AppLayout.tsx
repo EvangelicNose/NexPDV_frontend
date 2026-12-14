@@ -78,10 +78,10 @@ export function AppLayout() {
             >
               <Menu size={21} />
             </button>
-            <label className="establishment-switcher">
+            <div className="flex flex-row items-center gap-3">
               <span className="store-indicator" />
-              <span>
-                <small>Unidade atual</small>
+              <div className="flex flex-col">
+                <small className="font-bold">Unidade atual</small>
                 <select
                   aria-label="Trocar estabelecimento"
                   value={currentEstablishment?.id ?? ""}
@@ -94,9 +94,8 @@ export function AppLayout() {
                     </option>
                   ))}
                 </select>
-              </span>
-              <ChevronDown size={16} />
-            </label>
+              </div>
+            </div>
           </div>
           <div className="topbar-end">
             {session?.impersonation?.active && (
